@@ -96,6 +96,39 @@ nv-ingest:
       requests:
         cpu: 50m
         memory: 320Mi
+    # The workload PodMonitor discovers this named container port.
+    ports:
+      prometheus:
+        enabled: true
+        containerPort: 8889
+        servicePort: 8889
+        protocol: TCP
+    config:
+      exporters:
+        prometheus:
+          endpoint: ${env:MY_POD_IP}:8889
+      connectors:
+        spanmetrics:
+          namespace: nv_ingest
+          dimensions:
+            - name: nv_ingest.endpoint
+              default: internal
+          exclude_dimensions: [span.name]
+          aggregation_cardinality_limit: 1000
+          histogram:
+            unit: s
+          metrics_flush_interval: 15s
+      service:
+        pipelines:
+          # Count spans before the Zipkin trace pipeline applies tail sampling.
+          traces/metrics:
+            receivers: [otlp]
+            processors: [batch]
+            exporters: [spanmetrics]
+          metrics:
+            receivers: [otlp, spanmetrics]
+            processors: [batch]
+            exporters: [debug, prometheus]
   zipkin:
     image:
       pullPolicy: Always
