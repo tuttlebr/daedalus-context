@@ -377,7 +377,7 @@ func GetClusterHealthTool() mcp.Tool {
 		"getClusterHealth",
 		mcp.WithDescription("Get a comprehensive cluster health report including node status, control plane component health, "+
 			"and critical pod status. Optionally includes resource utilization metrics and recent warning/error events. "+
-			"Use this as a first step when investigating cluster-wide issues."),
+			"Incomplete readiness evidence is reported as unknown. Use this as a first step when investigating cluster-wide issues."),
 		mcp.WithBoolean("includeMetrics",
 			mcp.Description("Include CPU and memory utilization metrics for nodes. Requires metrics-server. Default: true."),
 			mcp.DefaultBool(true)),
@@ -699,6 +699,7 @@ func GetClusterSummaryTool() mcp.Tool {
 		mcp.WithDescription("Get a concise, high-level summary of the entire Kubernetes cluster's current status in a single call. "+
 			"Returns the active context, server version, node health, namespace listing, workload health per namespace "+
 			"(deployments, statefulsets, daemonsets, jobs), pod phase counts, control plane status, and recent warning events. "+
+			"Missing control plane readiness evidence is reported as unknown. "+
 			"This is the best tool to call when the user asks general questions like 'What is the status of my cluster?', "+
 			"'Is everything healthy?', or 'Give me an overview'. "+
 			"For deeper investigation of a specific issue found in the summary, follow up with getClusterHealth, "+

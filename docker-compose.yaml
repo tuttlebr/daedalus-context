@@ -11,7 +11,7 @@ services:
     build:
       context: ./k8s-multicluster-mcp/src
       dockerfile: Dockerfile
-    image: ${K8S_MCP_COMPOSE_IMAGE:-daedalus.ddns.me:5050/btuttle/k8s-mcp-server:0.1.2}
+    image: ${K8S_MCP_COMPOSE_IMAGE:-daedalus.ddns.me:5050/btuttle/k8s-mcp-server:0.1.3}
   unifi-network-mcp-server:
     build:
       context: ./unifi-network-mcp/src

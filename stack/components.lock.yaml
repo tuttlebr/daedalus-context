@@ -51,7 +51,7 @@ components:
   k8s-mcp:
     source: k8s-multicluster-mcp/chart
     sourceRevision: 61528b15ccc36507e28a706fbbd34de5ef8b88a3
-    image: daedalus.ddns.me:5050/btuttle/k8s-mcp-server:0.1.2
+    image: daedalus.ddns.me:5050/btuttle/k8s-mcp-server:0.1.3
   unifi-mcp:
     source: unifi-network-mcp/chart
     sourceRevision: 7bd3958d803eaa9fff6b56a21a50c77e0f3b17a3

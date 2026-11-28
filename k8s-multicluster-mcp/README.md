@@ -192,6 +192,9 @@ skill's `SKILL.md` and validate them when changed.
 | `getEvents`         | Newest cluster events, optionally filtered and bounded | `namespace`, `labelSelector`, `limit` |
 | `getRolloutStatus`  | Rollout status for Deployment/StatefulSet/DaemonSet  | `kind`\*, `name`\*, `namespace`\* |
 
+Both cluster reports include `controlPlane.status` and a nullable `controlPlane.healthy`.
+An observed unready component gives `unhealthy` and `false`. If a component list is denied or empty, or container readiness is missing, the status is `unknown` and the value is `null` unless another observed component is unready. The `issues` field identifies the missing observations. A healthy result requires readiness evidence for all four control-plane components. The detailed report also accounts for node readiness in its overall status.
+
 #### Debugging & Troubleshooting
 
 | Tool                  | Description                                        | Key Parameters                                     |

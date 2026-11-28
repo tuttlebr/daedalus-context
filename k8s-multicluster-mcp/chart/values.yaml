@@ -3,7 +3,7 @@ fullnameOverride: k8s-mcp-server
 replicaCount: 1
 image:
   repository: daedalus.ddns.me:5050/btuttle/k8s-mcp-server
-  tag: 0.1.2
+  tag: 0.1.3
   pullPolicy: Always
 imagePullSecrets: []
 serviceAccount:

@@ -1459,29 +1459,21 @@ func (c *Client) findOwnedResources(ctx context.Context, ownerUID, namespace str
 // GetClusterHealth checks overall cluster health
 func (c *Client) GetClusterHealth(ctx context.Context, includeMetrics, includeEvents bool) (map[string]interface{}, error) {
 	result := map[string]interface{}{
-		"healthy":      true,
 		"nodes":        map[string]interface{}{},
 		"controlPlane": map[string]interface{}{},
 		"issues":       []string{},
 	}
 
-	controlPlaneLabels := []string{
-		"component=kube-apiserver",
-		"component=kube-controller-manager",
-		"component=kube-scheduler",
-		"component=etcd",
-	}
 	var (
-		nodes                  *corev1.NodeList
-		nodeErr                error
-		nodeMetrics            *v1beta1.NodeMetricsList
-		nodeMetricsErr         error
-		controlPlanePodLists   = make([]*corev1.PodList, len(controlPlaneLabels))
-		controlPlaneListErrors = make([]error, len(controlPlaneLabels))
-		allEvents              *corev1.EventList
-		eventErr               error
-		activePods             *corev1.PodList
-		activePodErr           error
+		nodes          *corev1.NodeList
+		nodeErr        error
+		nodeMetrics    *v1beta1.NodeMetricsList
+		nodeMetricsErr error
+		controlPlane   controlPlaneSnapshot
+		allEvents      *corev1.EventList
+		eventErr       error
+		activePods     *corev1.PodList
+		activePodErr   error
 	)
 
 	tasks := []func(){func() {
@@ -1492,14 +1484,7 @@ func (c *Client) GetClusterHealth(ctx context.Context, includeMetrics, includeEv
 			nodeMetrics, nodeMetricsErr = c.metricsClientset.MetricsV1beta1().NodeMetricses().List(ctx, metav1.ListOptions{})
 		})
 	}
-	for i, label := range controlPlaneLabels {
-		i, label := i, label
-		tasks = append(tasks, func() {
-			controlPlanePodLists[i], controlPlaneListErrors[i] = c.clientset.CoreV1().Pods("kube-system").List(ctx, metav1.ListOptions{
-				LabelSelector: label,
-			})
-		})
-	}
+	tasks = append(tasks, controlPlane.readTasks(ctx, c)...)
 	if includeEvents {
 		tasks = append(tasks,
 			func() {
@@ -1522,35 +1507,32 @@ func (c *Client) GetClusterHealth(ctx context.Context, includeMetrics, includeEv
 		}
 	}
 
-	// Check node health.
+	nodeHealth := healthy
 	if nodeErr != nil {
-		result["healthy"] = false
-		if issuesList, ok := result["issues"].([]string); ok {
-			result["issues"] = append(issuesList, fmt.Sprintf("Failed to list nodes: %v", nodeErr))
-		}
+		nodeHealth = unknownHealth
+		result["issues"] = []string{fmt.Sprintf("Failed to list nodes: %v", nodeErr)}
 	} else {
-		readyCount := 0
-		notReadyCount := 0
+		readyCount, notReadyCount, unknownCount := 0, 0, 0
+		if len(nodes.Items) == 0 {
+			nodeHealth = unknownHealth
+		}
 		nodesList := make([]map[string]interface{}, 0, len(nodes.Items))
 
 		for i := range nodes.Items {
 			node := &nodes.Items[i]
-			nodeConditions := []string{}
-			nodeInfo := map[string]interface{}{
-				"name":  node.Name,
-				"ready": false,
+			readiness := nodeReadiness(node)
+			nodeHealth = nodeHealth.combine(readiness)
+			switch readiness {
+			case healthy:
+				readyCount++
+			case unhealthy:
+				notReadyCount++
+			case unknownHealth:
+				unknownCount++
 			}
-
+			nodeConditions := []string{}
+			nodeInfo := map[string]interface{}{"name": node.Name, "ready": readiness.nullableBool()}
 			for _, condition := range node.Status.Conditions {
-				if condition.Type == corev1.NodeReady {
-					if condition.Status == corev1.ConditionTrue {
-						nodeInfo["ready"] = true
-						readyCount++
-					} else {
-						notReadyCount++
-						result["healthy"] = false
-					}
-				}
 				// For negative conditions (MemoryPressure, DiskPressure, etc.),
 				// only report when True (active problem) or Unknown (indeterminate).
 				// False means healthy and should not be listed as a condition.
@@ -1585,37 +1567,18 @@ func (c *Client) GetClusterHealth(ctx context.Context, includeMetrics, includeEv
 			"total":    len(nodes.Items),
 			"ready":    readyCount,
 			"notReady": notReadyCount,
+			"unknown":  unknownCount,
 			"nodes":    nodesList,
 		}
 	}
 
-	cpComponents := []map[string]interface{}{}
-	for i, pods := range controlPlanePodLists {
-		if controlPlaneListErrors[i] != nil || pods == nil {
-			continue
-		}
-		for j := range pods.Items {
-			pod := &pods.Items[j]
-			component := map[string]interface{}{
-				"name":      pod.Name,
-				"namespace": pod.Namespace,
-				"ready":     true,
-				"phase":     string(pod.Status.Phase),
-			}
-
-			for k := range pod.Status.ContainerStatuses {
-				if !pod.Status.ContainerStatuses[k].Ready {
-					component["ready"] = false
-					result["healthy"] = false
-					break
-				}
-			}
-			cpComponents = append(cpComponents, component)
-		}
-	}
-
-	result["controlPlane"] = map[string]interface{}{
-		"components": cpComponents,
+	cpHealth, cp := controlPlane.report(true)
+	result["controlPlane"] = cp
+	overall := nodeHealth.combine(cpHealth)
+	result["healthy"] = overall.nullableBool()
+	result["status"] = string(overall)
+	if issues, ok := cp["issues"].([]string); ok {
+		result["issues"] = append(result["issues"].([]string), issues...)
 	}
 
 	// Get recent warning/error events if requested.
@@ -3209,28 +3172,20 @@ func (c *Client) GetClusterSummary(ctx context.Context, includeNamespaceDetails 
 		}
 	}
 
-	cpLabels := []string{
-		"component=kube-apiserver",
-		"component=kube-controller-manager",
-		"component=kube-scheduler",
-		"component=etcd",
-	}
-
 	var (
-		serverVersion          string
-		serverPlatform         string
-		hasServerVersion       bool
-		nodes                  *corev1.NodeList
-		nodeErr                error
-		nsList                 *corev1.NamespaceList
-		namespaceDetails       []map[string]interface{}
-		namespaceErr           error
-		pods                   *corev1.PodList
-		podErr                 error
-		allEvents              *corev1.EventList
-		eventErr               error
-		controlPlanePodLists   = make([]*corev1.PodList, len(cpLabels))
-		controlPlaneListErrors = make([]error, len(cpLabels))
+		serverVersion    string
+		serverPlatform   string
+		hasServerVersion bool
+		nodes            *corev1.NodeList
+		nodeErr          error
+		nsList           *corev1.NamespaceList
+		namespaceDetails []map[string]interface{}
+		namespaceErr     error
+		pods             *corev1.PodList
+		podErr           error
+		allEvents        *corev1.EventList
+		eventErr         error
+		controlPlane     controlPlaneSnapshot
 	)
 
 	// These reads are independent. Namespace details are the exception: they
@@ -3256,14 +3211,7 @@ func (c *Client) GetClusterSummary(ctx context.Context, includeNamespaceDetails 
 			FieldSelector: "type!=Normal",
 		})
 	}}
-	for i, label := range cpLabels {
-		i, label := i, label
-		tasks = append(tasks, func() {
-			controlPlanePodLists[i], controlPlaneListErrors[i] = c.clientset.CoreV1().Pods("kube-system").List(ctx, metav1.ListOptions{
-				LabelSelector: label,
-			})
-		})
-	}
+	tasks = append(tasks, controlPlane.readTasks(ctx, c)...)
 	runConcurrentTasks(tasks...)
 
 	if hasServerVersion {
@@ -3276,20 +3224,16 @@ func (c *Client) GetClusterSummary(ctx context.Context, includeNamespaceDetails 
 		summary["nodeError"] = nodeErr.Error()
 	} else {
 		readyCount := 0
-		notReadyNodes := []string{}
+		notReadyNodes, unknownNodes := []string{}, []string{}
 		for i := range nodes.Items {
 			node := &nodes.Items[i]
-			ready := false
-			for _, cond := range node.Status.Conditions {
-				if cond.Type == corev1.NodeReady && cond.Status == corev1.ConditionTrue {
-					ready = true
-					break
-				}
-			}
-			if ready {
+			switch nodeReadiness(node) {
+			case healthy:
 				readyCount++
-			} else {
+			case unhealthy:
 				notReadyNodes = append(notReadyNodes, node.Name)
+			case unknownHealth:
+				unknownNodes = append(unknownNodes, node.Name)
 			}
 		}
 		nodeInfo := map[string]interface{}{
@@ -3298,6 +3242,9 @@ func (c *Client) GetClusterSummary(ctx context.Context, includeNamespaceDetails 
 		}
 		if len(notReadyNodes) > 0 {
 			nodeInfo["notReadyNodes"] = notReadyNodes
+		}
+		if len(unknownNodes) > 0 {
+			nodeInfo["unknownReadyNodes"] = unknownNodes
 		}
 		summary["nodes"] = nodeInfo
 	}
@@ -3350,27 +3297,7 @@ func (c *Client) GetClusterSummary(ctx context.Context, includeNamespaceDetails 
 	}
 
 	// --- Control plane quick check ---
-	cpHealthy := true
-	cpIssues := []string{}
-	for i, cpPods := range controlPlanePodLists {
-		if controlPlaneListErrors[i] != nil || cpPods == nil || len(cpPods.Items) == 0 {
-			continue
-		}
-		for j := range cpPods.Items {
-			pod := &cpPods.Items[j]
-			for k := range pod.Status.ContainerStatuses {
-				if !pod.Status.ContainerStatuses[k].Ready {
-					cpHealthy = false
-					cpIssues = append(cpIssues, fmt.Sprintf("%s not ready", pod.Name))
-				}
-			}
-		}
-	}
-	cp := map[string]interface{}{"healthy": cpHealthy}
-	if len(cpIssues) > 0 {
-		cp["issues"] = cpIssues
-	}
-	summary["controlPlane"] = cp
+	_, summary["controlPlane"] = controlPlane.report(false)
 
 	// --- Recent warning events (last 1 hour, stale events filtered) ---
 	if eventErr == nil {
