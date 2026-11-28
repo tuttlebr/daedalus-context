@@ -10,8 +10,9 @@ Embedder:
   http://{{ include "nemotron-retriever.componentName" (dict "root" . "component" "embedder") }}.{{ include "nemotron-retriever.namespace" . }}.svc.cluster.local:{{ .Values.embedder.service.port }}/v1/embeddings
 {{- end }}
 
-The first startup downloads model weights and can take several minutes. Watch it with:
-  kubectl --namespace {{ include "nemotron-retriever.namespace" . }} get pods --watch
-
-After both deployments are ready, run the service health test with:
-  helm --namespace {{ .Release.Namespace }} test {{ .Release.Name }}
+Model downloads can take several minutes on first startup. Watch the pods with
+  kubectl --context "$EXPECTED_CONTEXT" --namespace {{ include "nemotron-retriever.namespace" . }} get pods --watch
+{{ if .Values.tests.enabled }}
+Once the enabled model servers are ready, run their health test with
+  helm --kube-context "$EXPECTED_CONTEXT" --namespace {{ .Release.Namespace }} test {{ .Release.Name }}
+{{ end -}}

@@ -1,20 +1,14 @@
 # Daedalus Context
 
-Daedalus Context is the retrieval, ingestion, and infrastructure-tool stack for
-[daedalus-agent](https://github.com/tuttlebr/daedalus-agent). Its services share
-one deployment workflow, one namespace, and explicit contracts for document
-sources, embeddings, collections, and consumer APIs.
+Daedalus Context ingests documents, serves retrieval requests and provides
+Kubernetes and UniFi tools for [Daedalus Agent](https://github.com/tuttlebr/daedalus-agent).
+Each component owns its implementation, tests and Helm chart. The root
+[Makefile](Makefile) coordinates deployments in a shared Kubernetes namespace.
+[docker-compose.yaml](docker-compose.yaml) defines the images to build and publish.
 
-This is a monorepo of cooperating services. Each component owns its
-implementation, tests, and Helm chart. The root [Makefile](Makefile) coordinates
-them. **Kubernetes is the supported runtime**;
-[docker-compose.yaml](docker-compose.yaml) is only the image build and publication
-inventory.
-
-The checked-in deployment describes the author's Daedalus cluster. It includes
-specific node names, GPU scheduling, storage classes, LAN access, and registry
-mirrors. A new cluster needs reviewed configuration; this is not a laptop demo.
-Local source and chart checks work without a cluster or credentials.
+You can run source and chart checks locally without cluster credentials. Before
+installing on another cluster, review the reference profile's node names, GPU
+placement, storage classes, LAN settings and registry mirrors.
 
 ## Start here
 
@@ -172,10 +166,9 @@ logits, so probability thresholds need model-specific calibration.
 
 Validate provider readiness, dependency/data health, and consumer requests
 separately. See [health and diagnostics](docs/operations.md#health-and-diagnostics).
-For changes spanning this stack, the Agent, Switchyard or sandbox in the parent
-Daedalus monorepo, use its `.agents/skills/daedalus-co-design/` workflow alongside
-this repository's maintenance skill. Context-only validation remains usable
-without the sibling repositories.
+For changes that cross into Agent, Switchyard, Sandbox, Hindsight or Dynamo,
+use the parent monorepo's `.agents/skills/daedalus-co-design/` workflow alongside
+the Context maintenance skill. You can validate Context on its own.
 
 ## Continuous refresh and embedding generations
 

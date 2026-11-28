@@ -1,5 +1,5 @@
-Five daily refresh schedules are installed in {{ .Release.Namespace }}.
-They are {{ ternary "suspended" "enabled" .Values.schedules.suspend }}.
+{{ len .Values.collections }} collection refresh schedules are {{ ternary "suspended" "enabled" .Values.schedules.suspend }} in {{ .Release.Namespace }}.
 The rendered retrieval contract includes the source lists, model, and database.
-Use make refresh-run, make refresh-status, and make refresh-verify at the root.
-Persistent freshness metrics are served by url-ingest-monitor:8080/metrics.
+For the root deployment, use make refresh-status to inspect freshness and make refresh-run COLLECTIONS="..." to submit a refresh.
+make refresh-verify submits a separate job that checks the collections in the rendered contract.
+Freshness metrics are available at http://{{ include "url-ingest.fullname" . }}-monitor:8080/metrics in this namespace.

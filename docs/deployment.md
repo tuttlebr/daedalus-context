@@ -27,9 +27,8 @@ Review these infrastructure dependencies before copying the reference profile:
 | Agent | Configure and deploy `daedalus-agent` separately before consumer health checks |
 | Sources | Supply your own corpus and review source lists before scheduling ingestion |
 
-The private registry in the reference files is not a public distribution
-service. [The component lock](../stack/components.lock.yaml) records the tested
-image/model inventory; it does not make those artifacts accessible. The MinIO
+The reference installation uses a private registry. Check that your cluster
+can pull the images in the [component lock](../stack/components.lock.yaml). The MinIO
 server and bucket helper use the same pinned mirror in
 [Milvus values](../nim-milvus-ms/chart/values.yaml). Preserve that binary contract
 when mirroring it; switching MinIO versions is a separate reviewed upgrade.

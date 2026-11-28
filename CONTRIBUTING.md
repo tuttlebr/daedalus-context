@@ -1,12 +1,10 @@
 # Contributing
 
-Daedalus Context is developed as one stack. A component change is complete when
-its source, chart, root workflow, consumer contract, tests, and documentation
-agree. Keep the component directories: their names are build contexts and chart
-owners, not separate repositories to clone or deploy independently. The two Go modules
-retain their existing module/import identities under their component `src/`
-directories; builds use the local modules and do not require the former standalone
-repositories.
+Work from the Context repository root. When a component changes, update its
+chart, root workflow, consumer contract, tests and documentation wherever the
+change affects them. Keep the component directory names because image builds
+and chart paths use them. The two Go components build from their local
+`src/` modules with their existing import paths.
 
 ## Local setup
 

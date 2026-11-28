@@ -89,11 +89,13 @@ make refresh-status
 make refresh-verify
 ```
 
-`make stage-data` publishes the PDF corpus; URL sources are fetched by the
-refresh worker. `make seed-data` publishes PDFs and submits refresh Jobs for
-`COLLECTIONS`. `make run-ingest` is an alias for `refresh-run`. Refresh submission
-and verification commands return after creating Jobs; inspect their completion
-and reports separately. Specify an explicit collection selection for every data-writing run.
+`make stage-data` publishes the PDF corpus. The refresh worker fetches URL
+sources. `make seed-data` publishes PDFs and submits refresh Jobs for the named
+`COLLECTIONS`. `make run-ingest` is an alias for `refresh-run`. The root
+`refresh-verify` target takes its Job template from the `url-ingest-kubernetes`
+CronJob and checks every collection in the mounted contract. Both refresh and
+verification commands return after submitting their Jobs. Inspect the completed
+Jobs for results.
 
 `pdf-server` owns corpus publication and its Kubernetes resources. `url-ingest`
 consumes the selected corpus and owns refresh Jobs, schedules, and durable
