@@ -8,8 +8,7 @@ and chart paths use them. The two Go components build from their local
 
 ## Local setup
 
-Clone this repository and run commands from its root. Local development does
-not require `.env`, Kubernetes credentials, a GPU, private registry access, or
+Local development does not require `.env`, Kubernetes credentials, a GPU, private registry access, or
 the Agent/Hindsight checkouts. Dependency downloads require network access.
 
 | Tool | Use |
@@ -54,9 +53,8 @@ make validate-local COMPONENTS="milvus retriever nv-ingest pdf-server url-ingest
 ```
 
 `COMPONENTS` scopes runtime and external-integration work. The local context
-contract gate still checks all seven owned charts so a shared change cannot
-silently break another service. Cluster validation is read-only but requires a
-real configured cluster; it does not install or prove runtime acceptance.
+contract checks cover all seven owned charts. Cluster validation reads from
+a configured cluster. Check running workloads and consumer requests after deployment.
 
 Use focused checks during development:
 
@@ -80,7 +78,7 @@ used by the root deployment; no cluster access is involved.
 The [CI workflow](.github/workflows/ci.yaml) runs owned contracts, Python, Go,
 Rust, lint, selected image builds, and security checks. GPU/model inference and
 tests that require the pinned NV-Ingest runtime remain separate integration
-gates; a skipped runtime test is not evidence of extraction success. The
+gates. Run the pinned runtime checks to verify extraction. The
 [parser guide](nv-ingest/local-parser/README.md) explains those checks.
 
 ## Change ownership
@@ -98,7 +96,7 @@ Use the [stack model](README.md#stack-model) and
 - Keep context-only checks independent of the adjacent Hindsight and Agent
   repositories. Test external integration separately when those checkouts exist.
 - Preserve existing LAN endpoints, source ranges, authentication contracts, and
-  storage. A code-review task does not authorize deployment or data mutation.
+  storage. Keep live deployments and data writes outside a source review.
 
 ### Generated and vendored files
 
@@ -111,8 +109,7 @@ Use the [stack model](README.md#stack-model) and
 | `stack/components.lock.yaml` | Reviewed release inventory, not a claim that every current source file was built from its recorded revision |
 
 Run `make render-agent-env` to inspect consumer output without changing files.
-Keep generated-file checks in CI rather than introducing a second hand-maintained
-configuration. Treat vendored upstream material and model artifacts according
+Regenerate configuration from its inputs and check it in CI. Treat vendored upstream material and model artifacts according
 to their own provenance and notices.
 
 ## Pull requests

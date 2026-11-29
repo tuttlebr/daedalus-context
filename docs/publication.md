@@ -11,21 +11,19 @@ Before making a repository public, review both the current tree and the Git
 history that will become visible. Deleting a file in the latest commit does not
 remove earlier copies. Scan locally reachable history and inspect all branches,
 tags, Git LFS objects, release assets, and attached artifacts intended for
-publication. A clean signature scan is supporting evidence, not proof that all
-private material has been removed.
+publication. Inspect material the signature scanner cannot recognize, too.
 
 Keep scanner reports private: they can contain matched credentials or sensitive
-text. If a credential is confirmed, rotate it and separately plan any required
-history rewrite; do not silently rewrite shared history as part of documentation
-cleanup. Do not commit `.env`, kubeconfigs, private keys, downloaded corpora, or
+text. Rotate exposed credentials and coordinate any history rewrite with the
+people who share the repository. Do not commit `.env`, kubeconfigs, private keys, downloaded corpora, or
 operational backups.
 
 The reference configuration intentionally names the Daedalus LAN, node layout,
 storage, registry, and public trust certificate. Decide whether those identifiers
 should be public. Preserve working deployment configuration when preparing
 examples; use reviewed overrides for another cluster. The
-[example environment](../.env.example) is a template, not working credentials or
-access to the author's infrastructure.
+[example environment](../.env.example) provides placeholders for your own
+credentials and deployment settings.
 
 ## Licensing and provenance
 

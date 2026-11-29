@@ -31,9 +31,9 @@ python3 -m pip install -r requirements-dev.txt
 make validate-context
 ```
 
-This validates this repository's contracts, Python contract tests, and seven
-charts. It does not load production credentials, contact Kubernetes, or require
-the adjacent Hindsight repository. See [Contributing](CONTRIBUTING.md) for full
+`make validate-context` checks the contracts, runs the Python contract tests and
+validates all seven charts locally. It needs no cluster connection, production
+credentials or Hindsight checkout. See [Contributing](CONTRIBUTING.md) for full
 source checks and tool versions.
 
 For an already configured cluster, the service workflow is:
@@ -59,9 +59,8 @@ collection refresh remain separate operations.
 
 ## Stack model
 
-Seven services are owned here. Hindsight is an eighth, externally owned
-integration. `daedalus-agent` is the consumer and is deployed from its own
-repository. Neither external repository is required for local context checks.
+Context owns seven services and integrates with Hindsight as an eighth.
+Deploy the consumer, `daedalus-agent`, from its own repository.
 
 | Component selector | Owner and guide | Responsibility |
 | --- | --- | --- |
@@ -90,12 +89,10 @@ flowchart LR
     Agent --> Sandbox[daedalus-sandbox]
 ```
 
-The Agent owns orchestration, authenticated user scope, tool results and
-citations. It calls context services and the sandbox directly; Switchyard owns
-answering-model routing and transport. Retrieved evidence returns to the Agent
-and enters its next model continuation through Switchyard. Context does not
-select answering models or own sandbox execution. Hindsight implementation
-remains external to this repository.
+The Agent calls Context services and the sandbox directly. It scopes requests to
+the authenticated user, collects tool results and citations, and sends retrieved
+evidence to the answering model through Switchyard. Switchyard selects the
+model and handles transport.
 
 The [topology](stack/topology.yaml) declares deployment dependencies and failure
 boundaries. The orchestrator orders selected dependencies, blocks their
@@ -134,8 +131,7 @@ adapting the reference deployment.
 
 `make render-agent-env` prints the non-secret consumer contract derived from
 the stack files. Merge it into the Agent's deployment configuration and supply
-matching credentials through your secret-management process. The generated
-file is a contract, not an Agent deployment or a credential bundle.
+matching credentials through your secret-management process.
 When the Agent Helm chart has `retrieval.enabled: true`, copy `MILVUS_URI` and
 `MILVUS_DATABASE` to `retrieval.milvus.endpoint` and `retrieval.milvus.database`.
 Map readiness mode and required collections to `retrieval.readiness.mode` and
@@ -187,8 +183,6 @@ cluster. `make validate-local` adds full source checks and disposable builds;
 
 Agent instructions live in [AGENTS.md](AGENTS.md) and the repository's
 [operate-daedalus-context skill](.agents/skills/operate-daedalus-context/SKILL.md).
-Documentation describes current behavior; completed reviews and migration
-history belong in Git.
 
 ## License
 

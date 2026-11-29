@@ -1,7 +1,7 @@
 # URL and PDF Refresh
 
-This component reconciles source documents into Milvus for daedalus-agent
-retrieval as part of the Daedalus Context monorepo.
+The refresh worker keeps the Agent's Milvus collections in sync with source URLs
+and published PDFs.
 The deployed entry point is [refresh.py](refresh.py), packaged in
 [Dockerfile.runner](Dockerfile.runner). The [Helm chart](chart/README.md)
 runs one daily CronJob per collection and a status/metrics service in the shared
@@ -29,8 +29,8 @@ collection contract and chart values so validation and execution agree.
 
 The collections are `nvidia`, `kubernetes`, `vetpartner`, `semianalysis`, and
 `mentalhealth`. Their configured source types determine PDF discovery;
-`mentalhealth` is PDF-only and `vetpartner` is URL-only. Source counts and
-progress belong in runtime reports, not this guide.
+`mentalhealth` is PDF-only and `vetpartner` is URL-only. Check runtime reports for
+source counts and progress.
 
 ## Deploy and run
 

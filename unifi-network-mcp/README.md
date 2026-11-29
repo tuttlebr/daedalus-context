@@ -6,11 +6,9 @@ request schemas follow the checksum-pinned
 [OpenAPI contract](src/pkg/unifi/network_v10.4.57_openapi.json), embedded by
 [src/pkg/unifi/contract.go](src/pkg/unifi/contract.go).
 
-This component supplies UniFi tools to daedalus-agent as part of the Daedalus
-Context monorepo. The root deployment configures an authenticated MCP endpoint
-and a fixed controller. The standalone development binary can instead accept
-`baseUrl` and `apiKey` on each tool call; those defaults are distinct from the
-cluster configuration.
+The Agent uses an authenticated MCP endpoint with one controller fixed at
+deployment. For standalone development, the binary can accept `baseUrl` and
+`apiKey` on each tool call.
 
 ## Deployment
 

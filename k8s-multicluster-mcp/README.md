@@ -1,10 +1,9 @@
 # Kubernetes and Helm MCP Server
 
-This Go server exposes Kubernetes and Helm tools through MCP, with stdio, SSE,
-and streamable HTTP transports. It is the Kubernetes tool provider in the
-Daedalus Context monorepo. The root deployment defaults to authenticated,
-read-only Kubernetes access. Optional write tools and the opencode-backed
-DevOps agent have explicit capability gates.
+The Go server exposes Kubernetes and Helm tools over MCP using stdio, SSE or
+streamable HTTP. The Context deployment defaults to authenticated, read-only
+Kubernetes access. Enable write tools and the opencode-backed DevOps agent
+separately.
 
 ## Deployment
 

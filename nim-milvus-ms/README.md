@@ -1,11 +1,10 @@
 # Milvus and Object Storage
 
-The active Daedalus Milvus deployment is [Milvus chart](chart/README.md),
-operated by the [root Makefile](../Makefile) in the shared `daedalus` namespace.
-This directory owns `chart/`, local rendering commands, and explicit storage
-and recovery utilities. Milvus stores retrieval vectors and metadata; its MinIO
-service stores segments and the document artifacts shared with NV-Ingest and
-Daedalus. The directory name is retained for existing paths and tooling.
+Milvus stores retrieval vectors and metadata. MinIO stores segments and the
+document artifacts that NV-Ingest and Daedalus share. The [root Makefile](../Makefile)
+deploys the [Milvus chart](chart/README.md) in the shared `daedalus` namespace.
+Use the component to render `chart/` locally or run its storage and recovery
+utilities.
 
 ## Normal operations
 

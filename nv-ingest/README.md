@@ -1,9 +1,9 @@
 # NV-Ingest
 
-NV-Ingest provides document extraction for the Daedalus Context monorepo.
-[URL ingestion](../url-ingest/README.md) owns refresh scheduling, chunking,
-embedding, and collection writes. The active release is
-[NV-Ingest chart](chart/README.md) in the shared `daedalus` namespace.
+NV-Ingest extracts documents. [URL ingestion](../url-ingest/README.md)
+schedules refreshes, chunks the extracted text, embeds it and writes the
+collections. The [NV-Ingest chart](chart/README.md) deploys the extraction
+service in the shared `daedalus` namespace.
 
 ## Configuration and operation
 

@@ -122,11 +122,9 @@ make health-stack          # Combined availability, freshness, and redundancy.
 ```
 
 Set `CHECK_CONSUMER=false` only before Daedalus exists and only for targets that
-support that mode. Provider health alone does not prove that Daedalus can reach
-or authenticate to a service.
-
-These integration targets run synthetic provider requests from the Agent pod;
-they do not invoke the Rust tool runtime or establish end-to-end answer quality.
+support that mode. Once the Agent is deployed, the integration targets check
+connectivity and authentication with synthetic provider requests from the Agent
+pod. To check the Rust tool and the answer it returns, invoke it through Daedalus.
 The retriever probe exercises the Agent's role-aware embedding request, NIM
 embedding input, native reranking and NIM ranking. It checks finite normalized
 vectors and API response shape, without writing documents. Model templates add
@@ -228,8 +226,7 @@ Local volumes remain tied to their original node even after pod deletion:
 Do not change a bound claim's storage class or PV node affinity to make local
 data appear portable. Full automatic recovery for this stack requires
 storage replication and recovery plans for PostgreSQL and Redis, plus a
-fencing controller. Replica placement alone does not establish HA or a tested
-recovery-time objective. Use `make health-dependencies` and
+fencing controller. Measure recovery time during a failover test. Use `make health-dependencies` and
 `make health-integration` after workloads recover to verify data and consumers.
 
 | Situation | Action |
@@ -275,9 +272,9 @@ Durable reports live under `refresh/<generation>/runs/<collection>/` and
 `refresh/<generation>/status/` on the manifest PVC. The monitor serves `/status`,
 `/metrics`, and `/readyz` at `url-ingest-monitor:8080`. Process readiness, Job
 completion, corpus freshness, and consumer retrieval are separate signals.
-Use [URL ingestion](../url-ingest/README.md) for the maintained operational guide
-and [refresh diagnostics](../.agents/skills/operate-daedalus-context/references/refresh-operations.md)
-for failure analysis.
+See [URL ingestion](../url-ingest/README.md) for refresh behavior and
+[refresh diagnostics](../.agents/skills/operate-daedalus-context/references/refresh-operations.md)
+for failed or stalled runs.
 
 A generation identifies the model and source-processing contract. The active
 database is selected by the retrieval schema. Never mix embeddings from

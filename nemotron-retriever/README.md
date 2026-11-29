@@ -1,14 +1,13 @@
 # Nemotron Retriever
 
-This chart deploys independent embedding and reranking vLLM servers with
-compatibility adapters for daedalus-agent and NV-Ingest in the Daedalus Context
-monorepo. The active model identities,
-revisions, dimensions, and API contracts are declared in
+The chart deploys separate vLLM servers for embedding and reranking, with
+adapters for daedalus-agent and NV-Ingest. Model identities, revisions,
+dimensions and API contracts live in
 [stack/rag-schema.yaml](../stack/rag-schema.yaml). Images, serving flags,
 resources, replicas, and caches are configured in [values.yaml](chart/values.yaml).
 
-Both roles select their own runtime image. Check the role-specific `image`
-setting rather than inferring the running version from the top-level fallback.
+Each role selects its runtime image with a role-specific `image` setting.
+The top-level image is the fallback.
 Keep chart settings, the retrieval schema, and the
 [component lock](../stack/components.lock.yaml) aligned.
 

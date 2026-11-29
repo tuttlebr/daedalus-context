@@ -1,9 +1,9 @@
 # Daedalus PDF Corpus Server
 
-The [PDF chart](chart/README.md) owns the HTTP service and retained
-corpus PVC in the shared `daedalus` namespace. This component supplies the image
-and publication tooling for the Daedalus Context monorepo. URL refresh consumes the `pdf-server-data` claim
-read-only and does not reconcile PDF resources.
+The [PDF chart](chart/README.md) deploys the HTTP service and retains its
+corpus PVC in the shared `daedalus` namespace. Build the server image and
+publish PDFs from this component. URL refresh mounts the `pdf-server-data`
+claim read-only. The PDF chart manages its resources.
 
 ## Deploy and publish
 

@@ -1,8 +1,7 @@
 # Daedalus Milvus Chart
 
-This is the active Milvus release for Daedalus. It wraps the pinned dependency
-in [Chart.yaml](Chart.yaml), applies [values.yaml](values.yaml), and adds
-application disruption budgets. The root workflow supplies the storage classes
+The Daedalus chart applies [values.yaml](values.yaml) to the pinned Milvus
+dependency in [Chart.yaml](Chart.yaml) and adds application disruption budgets. The root workflow supplies the storage classes
 and always uses [post-render.py](post-render.py).
 
 After the [root configuration setup](../../docs/deployment.md#configuration), run from

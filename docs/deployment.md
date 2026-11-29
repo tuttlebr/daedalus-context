@@ -87,8 +87,8 @@ its owning repository's configuration interface.
 The reference retriever overlay places both roles on `daedalus-02`, using one
 L40S per role. The BF16 reranker sets GPU-memory utilization explicitly. Verify free
 device memory as well as node labels and device allocation before rollout.
-The capacity preflight counts devices for the embedder; it does not validate
-reranker model-memory fit. A healthy embedder does not establish reranker health.
+The capacity preflight counts embedder devices. Check that the reranker model
+fits in GPU memory and that the reranker serves requests.
 Keep the existing model-cache claim and serving arguments when changing placement.
 
 Inspect both the chart values and Make recipe for the selected component.
@@ -148,9 +148,9 @@ must enforce source ranges on those Services (`bpf.lbSourceRangeAllTypes`).
 
 Preserve existing endpoints, ingress routes, and ordinary LAN clients during
 updates. Retain rollback configuration before changing exposure or credentials.
-Verify authenticated API calls from a non-node LAN client as well as the Agent;
-for the author's cluster, try SSH to `daedalus-07` first. A cluster-only probe
-does not establish LAN compatibility.
+Verify authenticated API calls from both the Agent and a non-node LAN client.
+Follow the repository’s LAN client selection in [AGENTS.md](../AGENTS.md) when
+checking the reference cluster.
 
 Retriever and parser LAN exposure is independent of `MCP_EXTERNAL_ENABLED`:
 
@@ -261,8 +261,8 @@ validation is read-only: local renders, `kubectl create --dry-run=client
 creating resources or merging against existing Helm-managed objects. It does not
 require or add kubectl's `last-applied-configuration` annotation; Helm continues
 to own release upgrades. Discovery/schema reads can still contact the API server.
-It does not reproduce every deployment `--set` override, and is not proof of
-schedulability, successful image pulls, or working data paths.
+The dry run omits some deployment `--set` overrides. After rollout, check pod
+scheduling, image pulls and data paths.
 The capacity preflight checks selected Milvus and retriever constraints; inspect
 other workloads and GPU-memory requirements separately.
 
