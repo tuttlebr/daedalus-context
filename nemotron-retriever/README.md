@@ -34,8 +34,9 @@ profile. Initial startup can require model downloads. Set
 outside Helm.
 
 The reference profile pins both roles to `daedalus-02`, with one GPU per role.
-The reranker also requires the `nvidia.com/gpu.product: NVIDIA-L40S` label
-and uses an explicit GPU-memory utilization of `0.65`. Check actual
+The reranker requires the `nvidia.com/gpu.product: NVIDIA-L40S` label.
+vLLM uses Marlin on this GPU for NVFP4 weights with BF16 activations. The
+reference profile sets `--gpu-memory-utilization=0.65`. Check actual
 free device memory before rollout; one allocatable GPU does not establish model
 startup capacity. This profile does not target smaller A30 devices or GB10
 shared host memory. Another GPU profile needs separate serving validation.
@@ -105,7 +106,9 @@ sorts logits, preserves source indices, and applies `top_n` after scoring.
 Any failed pair fails the request. Raw logits can be negative; higher means
 more relevant. Do not apply a probability cutoff without calibration.
 
-Served aliases are listed in the role's `servedModelAliases` setting. An alias
+Clients request `Nemotron-3.5-Rerank-8B`. The chart loads the pinned
+`nvidia/Nemotron-3.5-Rerank-8B-NVFP4` checkpoint. Previous request names
+are listed under `reranker.servedModelAliases`. An alias
 selects the configured checkpoint; it does not select another vector space.
 Native `/classify` requests can be proxied for multimodal ranking, while the
 `/rerank` and `/v1/ranking` translation paths accept text documents.

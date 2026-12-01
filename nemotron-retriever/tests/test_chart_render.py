@@ -38,7 +38,7 @@ class ChartRenderTests(unittest.TestCase):
             labels = metadata.get("labels", {})
             self.assertEqual(labels.get("app.kubernetes.io/name"), "nemotron-retriever")
             self.assertEqual(labels.get("app.kubernetes.io/instance"), "review")
-            self.assertEqual(labels.get("app.kubernetes.io/version"), "0.32.0")
+            self.assertEqual(labels.get("app.kubernetes.io/version"), "0.34.0")
             self.assertIsNotNone(labels.get("app.kubernetes.io/component"))
             self.assertEqual(labels.get("app.kubernetes.io/part-of"), "daedalus-context")
             self.assertEqual(labels.get("daedalus.ai/tier"), "online")
@@ -91,7 +91,7 @@ class ChartRenderTests(unittest.TestCase):
             }
             self.assertEqual(
                 images[deployment["metadata"]["labels"]["app.kubernetes.io/component"]],
-                "vllm/vllm-openai:v0.32.0",
+                "vllm/vllm-openai:v0.34.0",
             )
             self.assertEqual(images["nim-compat"], "python:3.12.11-alpine3.22")
             self.assertTrue(all("@sha256:" not in image for image in images.values()))
@@ -105,8 +105,10 @@ class ChartRenderTests(unittest.TestCase):
         containers = deployment["spec"]["template"]["spec"]["containers"]
         server = next(c for c in containers if c["name"] == "reranker")
         args = server["args"]
-        self.assertEqual(args[0], "nvidia/Nemotron-3.5-Rerank-8B-BF16")
-        self.assertIn("--revision=39aa01525864f736e63f1d5742fc4cf59e754abd", args)
+        self.assertEqual(args[0], "nvidia/Nemotron-3.5-Rerank-8B-NVFP4")
+        self.assertEqual(args[args.index("--served-model-name") + 1], "Nemotron-3.5-Rerank-8B")
+        self.assertIn("nvidia/Nemotron-3.5-Rerank-8B-BF16", args)
+        self.assertIn("--revision=ee74b293ca1c525b9bb71cc6edda1bdccc6996b4", args)
         self.assertIn("nvidia/llama-nemotron-rerank-1b-v2", args)
         for flag in ('--runner=pooling', '--dtype=bfloat16', '--max-model-len=32768',
                      '--gpu-memory-utilization=0.65', '--max-num-seqs=4',
@@ -117,6 +119,7 @@ class ChartRenderTests(unittest.TestCase):
             self.assertIn(flag, args)
         adapter = next(c for c in containers if c["name"] == "nim-compat")
         env = {item["name"]: item.get("value") for item in adapter["env"]}
+        self.assertEqual(env["RERANKER_MODEL"], "Nemotron-3.5-Rerank-8B")
         self.assertEqual(env["RANKING_BACKEND"], "classify")
         self.assertEqual(env["RANKING_CONCURRENCY"], "4")
         cache = next(r for r in resources if r["kind"] == "PersistentVolumeClaim")

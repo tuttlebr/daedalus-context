@@ -71,6 +71,10 @@
           "type": "string",
           "pattern": "^[^/]+/[^/]+$"
         },
+        "servedModelName": {
+          "type": "string",
+          "minLength": 1
+        },
         "revision": {
           "type": "string",
           "pattern": "^[a-f0-9]{40}$"

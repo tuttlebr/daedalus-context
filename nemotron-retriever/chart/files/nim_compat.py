@@ -26,7 +26,7 @@ MAX_REQUEST_BYTES = int(
 RANKING_BACKEND = os.getenv("RANKING_BACKEND", "rerank")
 EMBEDDING_BACKEND = os.getenv("EMBEDDING_BACKEND", "embeddings")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "")
-RERANKER_MODEL = os.getenv("RERANKER_MODEL", "nvidia/Nemotron-3.5-Rerank-8B-BF16")
+RERANKER_MODEL = os.getenv("RERANKER_MODEL", "Nemotron-3.5-Rerank-8B")
 # One shared pool bounds GPU concurrency across all incoming ranking requests.
 CLASSIFY_EXECUTOR = ThreadPoolExecutor(
     max_workers=int(os.getenv("RANKING_CONCURRENCY", "4"))

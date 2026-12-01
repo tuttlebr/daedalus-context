@@ -72,6 +72,10 @@ def is_approved_personal_non_ha(acceptance: dict[str, Any]) -> bool:
     )
 
 
+def served_model_name(model: dict[str, Any]) -> str:
+    return model.get("servedModelName", model["model"])
+
+
 def validate_contracts(environment_name: str, require_ha: bool) -> list[str]:
     topology = load_yaml(STACK / "topology.yaml")
     collections = load_yaml(STACK / "collections.yaml")
@@ -124,6 +128,8 @@ def validate_contracts(environment_name: str, require_ha: bool) -> list[str]:
         for field in ("model", "revision", "configSha256"):
             if actual[field] != expected[field]:
                 raise ValueError(f"retriever {role}.{field} differs from rag-schema.yaml")
+        if actual["servedModelName"] != served_model_name(expected):
+            raise ValueError(f"retriever {role}.servedModelName differs from rag-schema.yaml")
         if actual["maxModelLen"] != expected["maxTokens"]:
             raise ValueError(f"retriever {role}.maxModelLen differs from rag-schema.yaml")
         locked_model = component_lock["models"][contract_key]
@@ -258,13 +264,13 @@ def agent_env(environment_name: str) -> str:
         "# Generated from stack/topology.yaml and stack/environments/"
         f"{environment_name}.yaml; do not edit.",
         f"EMBEDDING_BASE_URL={url('retriever', 'embeddings', '/v1')}",
-        f"EMBEDDING_MODEL={rag['embedding']['model']}",
+        f"EMBEDDING_MODEL={served_model_name(rag['embedding'])}",
         # The Agent records this ID in upload collection metadata; it must
         # name the same served embedding space as EMBEDDING_MODEL.
-        f"EMBEDDING_NIM_MODEL_NAME={rag['embedding']['model']}",
+        f"EMBEDDING_NIM_MODEL_NAME={served_model_name(rag['embedding'])}",
         f"MILVUS_DATABASE={rag.get('database', 'default')}",
         f"RERANKER_BASE_URL={url('retriever', 'reranker', '/rerank')}",
-        f"RERANKER_MODEL={rag['reranker']['model']}",
+        f"RERANKER_MODEL={served_model_name(rag['reranker'])}",
         f"MILVUS_URI={url('milvus', 'api')}",
         # The Agent's Rust/Python document consumers take separate host/port
         # settings. Keep the URL for existing operator/probe integrations.

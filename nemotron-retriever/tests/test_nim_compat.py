@@ -155,7 +155,7 @@ class ClassificationCompatibilityTests(unittest.TestCase):
         self.base_url = start(Adapter)
         settings = patch.multiple(
             nim_compat, UPSTREAM=upstream, RANKING_BACKEND="classify",
-            RERANKER_MODEL="nvidia/Nemotron-3.5-Rerank-8B-BF16",
+            RERANKER_MODEL="Nemotron-3.5-Rerank-8B",
         )
         settings.start()
         self.addCleanup(settings.stop)
@@ -184,7 +184,7 @@ class ClassificationCompatibilityTests(unittest.TestCase):
             self.assertEqual(authorization, "Bearer test-token")
             self.assertFalse(request["use_activation"])
             self.assertFalse(request["add_special_tokens"])
-            self.assertEqual(request["model"], "nvidia/Nemotron-3.5-Rerank-8B-BF16")
+            self.assertEqual(request["model"], "Nemotron-3.5-Rerank-8B")
             self.assertEqual(request["messages"][0], {
                 "role": "query", "content": [{"type": "text", "text": "Question [IMG]"}],
             })

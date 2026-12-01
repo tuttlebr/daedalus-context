@@ -12,9 +12,10 @@ embedding:
   documentPrefix: "passage: "
   endpointProfile: nim-embeddings-v1
 reranker:
-  model: nvidia/Nemotron-3.5-Rerank-8B-BF16
-  revision: 39aa01525864f736e63f1d5742fc4cf59e754abd
-  configSha256: e1f442a21c464cf54259e7ca2ab09f6777f50a61fbf017efed8e6044894b4303
+  model: nvidia/Nemotron-3.5-Rerank-8B-NVFP4
+  servedModelName: Nemotron-3.5-Rerank-8B
+  revision: ee74b293ca1c525b9bb71cc6edda1bdccc6996b4
+  configSha256: 97fb2dc21d5b21a060dc6c04cac5da44c4e329f941078cd66d50de7c94741f7f
   maxTokens: 32768
   daedalusEndpointProfile: native-vllm-rerank
   nimEndpointProfile: nim-ranking-v1

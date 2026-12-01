@@ -7,8 +7,7 @@ fullnameOverride: ""
 
 image:
   repository: vllm/vllm-openai
-  # The multimodal embedder requires vLLM 0.17.0 or newer.
-  tag: v0.17.0
+  tag: v0.34.0
   pullPolicy: Always
 
 imagePullSecrets: []
@@ -85,21 +84,21 @@ probes:
 reranker:
   enabled: true
   replicaCount: 1
-  model: nvidia/Nemotron-3.5-Rerank-8B-BF16
-  servedModelName: nvidia/Nemotron-3.5-Rerank-8B-BF16
-  revision: 39aa01525864f736e63f1d5742fc4cf59e754abd
-  configSha256: e1f442a21c464cf54259e7ca2ab09f6777f50a61fbf017efed8e6044894b4303
+  model: nvidia/Nemotron-3.5-Rerank-8B-NVFP4
+  servedModelName: Nemotron-3.5-Rerank-8B
+  revision: ee74b293ca1c525b9bb71cc6edda1bdccc6996b4
+  configSha256: 97fb2dc21d5b21a060dc6c04cac5da44c4e329f941078cd66d50de7c94741f7f
   port: 8000
   maxModelLen: 32768
   # Use the checkpoint's vendored template unless explicitly overridden.
   chatTemplate: ""
-  # The reranker needs a newer runtime than the independently pinned embedder.
   image:
     repository: vllm/vllm-openai
-    tag: v0.32.0
+    tag: v0.34.0
     pullPolicy: Always
   # Keep existing clients that send the previous model ID working.
   servedModelAliases:
+    - nvidia/Nemotron-3.5-Rerank-8B-BF16
     - nvidia/llama-nemotron-rerank-1b-v2
   rankingBackend: classify
   rankingConcurrency: 4
@@ -146,7 +145,7 @@ reranker:
     storageClass: ""
     accessModes:
       - ReadWriteOnce
-    # BF16 weights are 16.8 GB; retain room for the previous revision/rollback.
+    # Keep enough space for both the active checkpoint and the rollback weights.
     size: 40Gi
     annotations: {}
     keep: false
@@ -179,7 +178,7 @@ embedder:
   embeddingBackend: v2
   image:
     repository: vllm/vllm-openai
-    tag: v0.32.0
+    tag: v0.34.0
     pullPolicy: Always
   maxModelLen: 32768
   extraArgs:

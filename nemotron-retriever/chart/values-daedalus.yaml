@@ -34,8 +34,7 @@ embedder:
       effect: NoSchedule
 
 reranker:
-  # This BF16 serving profile is validated on discrete L40S memory. A GPU count
-  # alone does not distinguish smaller A30 devices or GB10 shared host memory.
+  # The L40S runs the NVFP4 checkpoint with weight-only FP4 kernels.
   nodeSelector:
     kubernetes.io/arch: amd64
     kubernetes.io/hostname: daedalus-02

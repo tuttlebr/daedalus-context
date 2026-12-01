@@ -85,7 +85,7 @@ resources, pull secrets, and other component-specific settings. Hindsight uses
 its owning repository's configuration interface.
 
 The reference retriever overlay places both roles on `daedalus-02`, using one
-L40S per role. The BF16 reranker sets GPU-memory utilization explicitly. Verify free
+L40S per role. The reranker loads NVFP4 weights with BF16 activations. Verify free
 device memory as well as node labels and device allocation before rollout.
 The capacity preflight counts embedder devices. Check that the reranker model
 fits in GPU memory and that the reranker serves requests.

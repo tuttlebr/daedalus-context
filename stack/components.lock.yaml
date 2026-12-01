@@ -25,10 +25,10 @@ components:
   retriever:
     source: nemotron-retriever/chart
     sourceRevision: 22b8c74d53246aa3b591c3fbc74def94e0c0ce1a
-    chartVersion: 0.4.0
+    chartVersion: 0.5.0
     images:
-      vllm: vllm/vllm-openai:v0.32.0
-      reranker: vllm/vllm-openai:v0.32.0
+      vllm: vllm/vllm-openai:v0.34.0
+      reranker: vllm/vllm-openai:v0.34.0
       adapter: python:3.12.11-alpine3.22
   nv-ingest:
     source: nv-ingest/chart
@@ -62,6 +62,6 @@ models:
     revision: 198164478bd2c4f2d3311d64eb563bc8564e0e6d
     configSha256: a83dbe0d763f1ace6c37496fd004e8d7d4f2d700bdf240d81313e9b85d81d37e
   reranker:
-    repository: nvidia/Nemotron-3.5-Rerank-8B-BF16
-    revision: 39aa01525864f736e63f1d5742fc4cf59e754abd
-    configSha256: e1f442a21c464cf54259e7ca2ab09f6777f50a61fbf017efed8e6044894b4303
+    repository: nvidia/Nemotron-3.5-Rerank-8B-NVFP4
+    revision: ee74b293ca1c525b9bb71cc6edda1bdccc6996b4
+    configSha256: 97fb2dc21d5b21a060dc6c04cac5da44c4e329f941078cd66d50de7c94741f7f
