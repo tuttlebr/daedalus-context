@@ -226,6 +226,8 @@ class PlacementTests(unittest.TestCase):
         self.assertEqual(memory["limits"]["memory"], "96Gi")
         self.assertEqual(deployment["replicas"], 3)
         self.assertEqual(budget["minAvailable"], 2)
+        self.assertEqual(pod["terminationGracePeriodSeconds"], 600)
+        self.assertEqual(deployment["progressDeadlineSeconds"], 900)
 
         # A host can match affinity and still have no room for a query pod.
         # It counts toward skew even though it cannot accept a replica.
@@ -256,7 +258,7 @@ class PlacementTests(unittest.TestCase):
         self.assertEqual(rolling["maxSurge"], 0)
         self.assertEqual(deployment["replicas"] - rolling["maxUnavailable"], budget["minAvailable"])
 
-    def test_minio_render_changes_only_placement_and_bucket_policy_command(self):
+    def test_post_renderer_changes_only_query_timeouts_and_minio_placement_and_policy(self):
         rendered = subprocess.check_output(
             ["helm", "template", "custom-milvus", "nim-milvus-ms/chart"], cwd=ROOT, text=True)
         original = list(yaml.safe_load_all(rendered))
@@ -266,6 +268,14 @@ class PlacementTests(unittest.TestCase):
             if before == after:
                 continue
             changed += 1
+            if after["kind"] == "Deployment":
+                self.assertEqual(after["metadata"]["name"], "custom-milvus-querynode")
+                deployment = after["spec"]
+                self.assertEqual(deployment.pop("progressDeadlineSeconds"), 900)
+                pod = deployment["template"]["spec"]
+                self.assertEqual(pod.pop("terminationGracePeriodSeconds"), 600)
+                self.assertEqual(after, before)
+                continue
             self.assertEqual(after["metadata"]["name"], "custom-milvus-minio")
             if after["kind"] == "ConfigMap":
                 script = after["data"]["initialize"]
@@ -278,7 +288,7 @@ class PlacementTests(unittest.TestCase):
                 self.assertEqual(spread[0]["nodeTaintsPolicy"], "Honor")
                 self.assertEqual(spread[0]["labelSelector"]["matchLabels"]["release"], "custom-milvus")
             self.assertEqual(after, before)
-        self.assertEqual(changed, 2)
+        self.assertEqual(changed, 3)
 
     def test_bucket_hook_uses_mirrored_image_with_bundled_client(self):
         rendered = subprocess.check_output(

@@ -33,6 +33,19 @@ that the query replicas fit. The Deployment replaces one replica at a time
 without requesting a fourth slot. Wait for all three replicas and verify a
 search through the Agent before draining another host.
 
+The post-renderer gives a retiring query pod ten minutes to transfer its
+segments. The Deployment allows fifteen minutes for each rollout step.
+The root Makefile allows 45 minutes for all three replacements. Override
+`MILVUS_ROLLOUT_TIMEOUT` to adjust that window for Milvus alone. An
+explicit `ROLLOUT_TIMEOUT` applies when the Milvus override is unset.
+
+The grace period belongs to the outgoing pod. When upgrading from a shorter
+grace period, drain each departing query node through the Milvus coordinator
+and check that it holds no sealed segments or channels before replacement.
+Keep serving a known retrieval query throughout the handoff. A Ready pod
+can still be loading segments, and the collection can report Loaded while
+a search still needs a departing node.
+
 ## Object storage
 
 The bucket initialization hook reuses the pinned MinIO server image, which

@@ -19,6 +19,11 @@ ENV_FILE ?= $(ROOT_DIR)/.env
 IMAGE_BUILD_SERVICES := k8s-mcp-server-read-only unifi-network-mcp-server pdf-server url-ingest nv-ingest-ms-tasks nv-ingest-parser
 DAEDALUS_CONTEXT_IMAGE_VERSION ?= 0.1.0
 EXPECTED_CONTEXT ?=
+# Three serial query replacements can each spend ten minutes draining.
+# Honor an explicit global timeout before setting the other components' default.
+ifndef MILVUS_ROLLOUT_TIMEOUT
+MILVUS_ROLLOUT_TIMEOUT := $(or $(ROLLOUT_TIMEOUT),45m)
+endif
 ROLLOUT_TIMEOUT ?= 20m
 ENVIRONMENT ?= production
 GENERATED_AGENT_ENV ?= $(ROOT_DIR)/stack/generated/$(ENVIRONMENT)-daedalus-context.env
@@ -545,7 +550,7 @@ deploy-milvus:
 	  --set-string milvus.minio.persistence.storageClass="$(MINIO_STORAGE_CLASS)" \
 	  --set-string milvus.etcd.persistence.storageClass="$(ETCD_STORAGE_CLASS)" \
 	  --set milvus.metrics.serviceMonitor.enabled="$(ENABLE_MILVUS_MONITORING)" \
-	  --atomic --wait --history-max 10 --timeout "$(ROLLOUT_TIMEOUT)"
+	  --atomic --wait --history-max 10 --timeout "$(MILVUS_ROLLOUT_TIMEOUT)"
 
 deploy-nv-ingest:
 	@[[ -n "$(EFFECTIVE_NV_INGEST_IMAGE_STORAGE_URI)" ]] || { \
@@ -694,7 +699,7 @@ redeploy-hindsight:
 	$(call restart_release,$(HINDSIGHT_RELEASE),$(ROLLOUT_TIMEOUT))
 
 redeploy-milvus:
-	$(call restart_release,$(MILVUS_RELEASE),$(ROLLOUT_TIMEOUT))
+	$(call restart_release,$(MILVUS_RELEASE),$(MILVUS_ROLLOUT_TIMEOUT))
 
 redeploy-retriever:
 	$(call restart_release,$(RETRIEVER_RELEASE),$(RETRIEVER_ROLLOUT_TIMEOUT))
@@ -875,7 +880,7 @@ health-provider-milvus:
 	$(call assert_nonempty_resources,$(MILVUS_NAMESPACE),deployment,app.kubernetes.io/instance=$(MILVUS_RELEASE))
 	$(call assert_nonempty_resources,$(MILVUS_NAMESPACE),statefulset,app.kubernetes.io/instance=$(MILVUS_RELEASE))
 	$(call assert_nonempty_resources,$(MILVUS_NAMESPACE),statefulset,release=$(MILVUS_RELEASE))
-	@$(KUBECTL) --namespace="$(MILVUS_NAMESPACE)" rollout status deployment --selector="app.kubernetes.io/instance=$(MILVUS_RELEASE)" --timeout="$(ROLLOUT_TIMEOUT)"
+	@$(KUBECTL) --namespace="$(MILVUS_NAMESPACE)" rollout status deployment --selector="app.kubernetes.io/instance=$(MILVUS_RELEASE)" --timeout="$(MILVUS_ROLLOUT_TIMEOUT)"
 	@$(KUBECTL) --namespace="$(MILVUS_NAMESPACE)" rollout status statefulset --selector="app.kubernetes.io/instance=$(MILVUS_RELEASE)" --timeout="$(ROLLOUT_TIMEOUT)"
 	@$(KUBECTL) --namespace="$(MILVUS_NAMESPACE)" rollout status statefulset --selector="release=$(MILVUS_RELEASE)" --timeout="$(ROLLOUT_TIMEOUT)"
 	$(call assert_bound_pvcs,$(MILVUS_NAMESPACE),app.kubernetes.io/instance=$(MILVUS_RELEASE))

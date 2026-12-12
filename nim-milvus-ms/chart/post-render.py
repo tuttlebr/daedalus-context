@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adapt the pinned upstream MinIO chart for placement and its bundled client."""
+"""Set query drain time and adapt MinIO placement and its bundled client."""
 
 import sys
 
@@ -9,8 +9,22 @@ import yaml
 def render(documents):
     matches = 0
     initializers = 0
+    query_deployments = 0
     for document in documents:
         if not document:
+            continue
+        if document.get("kind") == "Deployment":
+            deployment = document["spec"]
+            template = deployment["template"]
+            labels = template["metadata"]["labels"]
+            if labels.get("app.kubernetes.io/name") == "milvus" and labels.get("component") == "querynode":
+                # Milvus transfers sealed segments during graceful shutdown.
+                # The replacement needs the outgoing pod's memory reservation.
+                pod = template["spec"]
+                if (pod.setdefault("terminationGracePeriodSeconds", 600) != 600
+                        or deployment.setdefault("progressDeadlineSeconds", 900) != 900):
+                    raise ValueError("Upstream query drain settings changed; review the post-renderer")
+                query_deployments += 1
             continue
         if (document.get("kind") == "ConfigMap"
                 and document.get("metadata", {}).get("labels", {}).get("app") == "minio"):
@@ -46,6 +60,8 @@ def render(documents):
         raise ValueError(f"Expected one MinIO StatefulSet, found {matches}")
     if initializers != 1:
         raise ValueError(f"Expected one MinIO bucket initializer, found {initializers}")
+    if query_deployments != 1:
+        raise ValueError(f"Expected one query Deployment, found {query_deployments}")
     return documents
 
 
