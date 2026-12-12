@@ -203,7 +203,13 @@ func TestKubectlResultSignalsProcessFailure(t *testing.T) {
 			if result.IsError != (exitCode != 0) {
 				t.Fatalf("exit %d: isError=%v", exitCode, result.IsError)
 			}
-			content := result.Content[0].(mcp.TextContent)
+			if len(result.Content) != 1 {
+				t.Fatalf("expected one command result, got %d", len(result.Content))
+			}
+			content, ok := result.Content[0].(mcp.TextContent)
+			if !ok {
+				t.Fatalf("expected text content, got %T", result.Content[0])
+			}
 			var payload map[string]interface{}
 			if err := json.Unmarshal([]byte(content.Text), &payload); err != nil {
 				t.Fatal(err)

@@ -1,5 +1,5 @@
 # Stage 1: Build the Go binary
-FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine AS builder
 
 # Install git (required for go modules) and update all packages
 RUN apk --no-cache upgrade && apk --no-cache add git ca-certificates

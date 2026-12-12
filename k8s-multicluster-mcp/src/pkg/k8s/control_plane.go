@@ -67,7 +67,8 @@ func controlPlanePodReadiness(pod *corev1.Pod) observedHealth {
 		}
 	}
 	observed := make(map[string]bool, len(pod.Status.ContainerStatuses))
-	for _, container := range pod.Status.ContainerStatuses {
+	for i := range pod.Status.ContainerStatuses {
+		container := &pod.Status.ContainerStatuses[i]
 		if !container.Ready {
 			return unhealthy
 		}
@@ -76,7 +77,8 @@ func controlPlanePodReadiness(pod *corev1.Pod) observedHealth {
 	if len(observed) == 0 {
 		return status.combine(unknownHealth)
 	}
-	for _, container := range pod.Spec.Containers {
+	for i := range pod.Spec.Containers {
+		container := &pod.Spec.Containers[i]
 		if !observed[container.Name] {
 			return status.combine(unknownHealth)
 		}

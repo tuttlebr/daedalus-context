@@ -6,7 +6,7 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
 RUN pip install --no-cache-dir torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128
 RUN pip install --no-cache-dir transformers==5.14.1 timm==1.0.22 \
     huggingface-hub==1.24.0 beautifulsoup4==4.13.3 einops==0.8.1 \
-    fastapi==0.128.0 uvicorn==0.40.0 pillow==12.2.0
+    fastapi==0.168.0 uvicorn==0.40.0 pillow==13.0.0
 RUN hf download nvidia/Nemotron-3.5-Parse --revision ${MODEL_REVISION} \
     --include '*.py' --include '*.json' --include '*.safetensors' \
     --include 'LICENSE' --include 'THIRD_PARTY_NOTICES.md' --include 'TOKENIZER_ATTRIBUTION.md' \

@@ -661,7 +661,8 @@ func (c *Client) getCachedGVR(kind string) (*schema.GroupVersionResource, error)
 		if err != nil {
 			return nil, fmt.Errorf("invalid discovered API group: %w", err)
 		}
-		for _, resource := range resourceList.APIResources {
+		for i := range resourceList.APIResources {
+			resource := &resourceList.APIResources[i]
 			if strings.Contains(resource.Name, "/") {
 				continue
 			}
@@ -890,15 +891,15 @@ func (c *Client) GetPodsLogs(ctx context.Context, namespace, containerName, podN
 			}
 
 			var section strings.Builder
-			section.WriteString(fmt.Sprintf("\n--- Logs for container %s ---\n", containerName))
+			fmt.Fprintf(&section, "\n--- Logs for container %s ---\n", containerName)
 			buf := new(bytes.Buffer)
 			_, copyErr := io.Copy(buf, logs)
 			closeErr := logs.Close()
 
 			if copyErr != nil {
-				section.WriteString(fmt.Sprintf("Error reading logs: %v\n", copyErr))
+				fmt.Fprintf(&section, "Error reading logs: %v\n", copyErr)
 			} else if closeErr != nil {
-				section.WriteString(fmt.Sprintf("Warning: error closing log stream: %v\n", closeErr))
+				fmt.Fprintf(&section, "Warning: error closing log stream: %v\n", closeErr)
 				section.WriteString(buf.String())
 			} else {
 				section.WriteString(buf.String())
@@ -1461,7 +1462,6 @@ func (c *Client) GetClusterHealth(ctx context.Context, includeMetrics, includeEv
 	result := map[string]interface{}{
 		"nodes":        map[string]interface{}{},
 		"controlPlane": map[string]interface{}{},
-		"issues":       []string{},
 	}
 
 	var (
@@ -1507,10 +1507,11 @@ func (c *Client) GetClusterHealth(ctx context.Context, includeMetrics, includeEv
 		}
 	}
 
+	issues := []string{}
 	nodeHealth := healthy
 	if nodeErr != nil {
 		nodeHealth = unknownHealth
-		result["issues"] = []string{fmt.Sprintf("Failed to list nodes: %v", nodeErr)}
+		issues = append(issues, fmt.Sprintf("Failed to list nodes: %v", nodeErr))
 	} else {
 		readyCount, notReadyCount, unknownCount := 0, 0, 0
 		if len(nodes.Items) == 0 {
@@ -1577,9 +1578,10 @@ func (c *Client) GetClusterHealth(ctx context.Context, includeMetrics, includeEv
 	overall := nodeHealth.combine(cpHealth)
 	result["healthy"] = overall.nullableBool()
 	result["status"] = string(overall)
-	if issues, ok := cp["issues"].([]string); ok {
-		result["issues"] = append(result["issues"].([]string), issues...)
+	if controlIssues, ok := cp["issues"].([]string); ok {
+		issues = append(issues, controlIssues...)
 	}
+	result["issues"] = issues
 
 	// Get recent warning/error events if requested.
 	// Events are filtered to exclude stale references to pods from old

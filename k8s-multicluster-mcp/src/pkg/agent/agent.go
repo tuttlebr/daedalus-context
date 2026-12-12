@@ -243,7 +243,7 @@ func (c *Client) buildPrompt(params RunParams) string {
 	}
 
 	if params.Namespace != "" {
-		sb.WriteString(fmt.Sprintf("FOCUS NAMESPACE: %s\n\n", params.Namespace))
+		fmt.Fprintf(&sb, "FOCUS NAMESPACE: %s\n\n", params.Namespace)
 	}
 
 	sb.WriteString("REQUIRED OUTPUT FORMAT:\n")

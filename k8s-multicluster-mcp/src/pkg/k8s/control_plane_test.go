@@ -66,7 +66,9 @@ func TestControlPlaneCoverageInBothReports(t *testing.T) {
 					}
 					items = append(items, pod)
 				}
-				json.NewEncoder(w).Encode(map[string]any{"apiVersion": "v1", "kind": "PodList", "items": items})
+				if err := json.NewEncoder(w).Encode(map[string]any{"apiVersion": "v1", "kind": "PodList", "items": items}); err != nil {
+					t.Errorf("encode pod list: %v", err)
+				}
 			})
 			summary, err := client.GetClusterSummary(context.Background(), false)
 			if err != nil {
@@ -79,16 +81,35 @@ func TestControlPlaneCoverageInBothReports(t *testing.T) {
 			if probes.Load() != 8 {
 				t.Fatalf("read %d component lists, want 8", probes.Load())
 			}
-			for _, result := range []map[string]any{summary["controlPlane"].(map[string]any), health["controlPlane"].(map[string]any), health} {
+			summaryPlane, summaryOK := summary["controlPlane"].(map[string]any)
+			healthPlane, healthOK := health["controlPlane"].(map[string]any)
+			if !summaryOK || !healthOK {
+				t.Fatal("missing control plane report")
+			}
+			for _, result := range []map[string]any{summaryPlane, healthPlane, health} {
 				v, ok := result["healthy"]
 				if !ok || v != test.wantHealthy || result["status"] != test.wantStatus {
 					t.Fatalf("got %#v, want %s / %v", result, test.wantStatus, test.wantHealthy)
 				}
-				if test.wantStatus != "healthy" && len(result["issues"].([]string)) == 0 {
+				issues, ok := result["issues"].([]string)
+				if test.wantStatus != "healthy" && (!ok || len(issues) == 0) {
 					t.Fatalf("missing evidence: %#v", result)
 				}
 			}
-			for _, p := range health["controlPlane"].(map[string]any)["components"].([]map[string]any) {
+			components, ok := healthPlane["components"].([]map[string]any)
+			wantVisible := len(controlPlaneNames)
+			for _, state := range []string{test.scheduler, test.etcd} {
+				if state == "denied" || state == "empty" {
+					wantVisible--
+				}
+			}
+			if test.scheduler == "all-denied" {
+				wantVisible = 0
+			}
+			if !ok || len(components) != wantVisible {
+				t.Fatalf("incomplete component report: %#v", healthPlane)
+			}
+			for _, p := range components {
 				if p["name"] == "kube-scheduler" && (test.scheduler == "missing" || test.scheduler == "partial") && p["ready"] != nil {
 					t.Fatalf("unexpected readiness: %#v", p)
 				}
