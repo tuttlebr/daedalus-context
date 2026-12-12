@@ -1,5 +1,32 @@
 # Contributing
 
+I welcome documentation fixes, bug reports and focused patches.
+A useful first change is a small parser fixture with invented text, or a
+correction to the prerequisites for a chart check.
+
+Search [open and closed issues](https://github.com/tuttlebr/daedalus-context/issues?q=is%3Aissue) before
+starting. For a new dependency, large feature or incompatible change, describe
+the use case in an issue first. Small fixes can go straight to a pull request.
+
+## Working together
+
+Follow the [code of conduct](CODE_OF_CONDUCT.md). [Get help](SUPPORT.md) or
+[report a vulnerability privately](SECURITY.md#report-a-vulnerability).
+I'm [Brandon Tuttle](https://github.com/tuttlebr), the maintainer. I make the
+final call on scope, merges and releases. I review changes as time allows.
+Explain tradeoffs on the issue or pull request so others can follow the
+decision. If I decline a change, you're welcome to bring new evidence or a
+smaller proposal.
+
+Fork the repository or use a branch you can push to. Start from `main`,
+follow the surrounding style and add a regression test for changed behavior.
+Keep the diff focused. Update examples with the code and check
+[accessibility](SUPPORT.md#accessibility) where relevant. Submit only work you
+have the right to contribute under [Apache 2.0](LICENSE). Identify third-party
+sources, versions and licenses, preserve notices and mark your modifications.
+
+## Repository layout
+
 Work from the Context repository root. When a component changes, update its
 chart, root workflow, consumer contract, tests and documentation wherever the
 change affects them. Keep the component directory names because image builds
@@ -125,6 +152,5 @@ corpora, model caches, binaries, or local test output. Keep documentation about
 current contracts and reusable procedures; Git retains completed review and
 migration history.
 
-The repository's original-code license is still undecided. Review the
-[publication guide](docs/publication.md) before proposing licensing or
-redistribution changes.
+Review the [publication guide](docs/publication.md) before redistributing
+charts, API specifications, models or datasets.

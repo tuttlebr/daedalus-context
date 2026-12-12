@@ -27,9 +27,9 @@ credentials and deployment settings.
 
 ## Licensing and provenance
 
-A root license for original code has not been selected. Do not advertise the
-repository under an assumed MIT or Apache license, and do not replace upstream
-notices with a repository-wide assertion of ownership.
+The original code and documentation use the [Apache License, Version 2.0](../LICENSE).
+Keep upstream licenses and notices with the material they cover. The repository
+license does not establish redistribution rights for third-party material.
 
 Before distributing third-party material, establish its provenance and applicable
 terms, including:

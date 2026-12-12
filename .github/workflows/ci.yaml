@@ -1,4 +1,4 @@
-name: Monorepo CI
+name: Context CI
 
 on:
   pull_request:
@@ -16,12 +16,14 @@ jobs:
   contracts-and-python:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
           cache: pip
-      - uses: azure/setup-helm@v4.3.0
+      - uses: azure/setup-helm@b9e51907a09c216f16ebe8536097933489208112 # v4.3.0
         with:
           version: v3.17.2
       - run: python -m pip install -r requirements-dev.txt
@@ -37,7 +39,7 @@ jobs:
         run: make images-validate
       - name: URL ingestion Kubernetes schemas
         run: helm template url-ingest url-ingest/chart --namespace daedalus > rendered-url-ingest.yaml
-      - uses: docker://ghcr.io/yannh/kubeconform:v0.6.7
+      - uses: docker://ghcr.io/yannh/kubeconform@sha256:0925177fb05b44ce18574076141b5c3d83235e1904d3f952182ac99ddc45762c # v0.6.7
         with:
           args: "-strict -ignore-missing-schemas rendered-url-ingest.yaml"
       - name: Documentation links
@@ -55,8 +57,10 @@ jobs:
       run:
         working-directory: ${{ matrix.component }}/src
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: ${{ matrix.component }}/src/go.mod
           cache-dependency-path: ${{ matrix.component }}/src/go.sum
@@ -75,9 +79,12 @@ jobs:
       run:
         working-directory: url-ingest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.90.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@532739a547c01aa70c7d8df1c06fd72b37f86102 # 1.90.0
+        with:
+          toolchain: 1.90.0
           components: rustfmt, clippy
       - run: cargo fmt --check
       - run: cargo clippy --locked -- -D warnings
@@ -86,12 +93,14 @@ jobs:
   k8s-lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: k8s-multicluster-mcp/src/go.mod
           cache-dependency-path: k8s-multicluster-mcp/src/go.sum
-      - uses: golangci/golangci-lint-action@v7
+      - uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7
         with:
           version: v2.1.6
           working-directory: k8s-multicluster-mcp/src
@@ -103,9 +112,11 @@ jobs:
       matrix:
         context: [k8s-multicluster-mcp/src, unifi-network-mcp/src, pdf-server]
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: ${{ matrix.context }}
           push: false
@@ -119,15 +130,17 @@ jobs:
       matrix:
         component: [k8s-multicluster-mcp, unifi-network-mcp]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - name: Filesystem vulnerability scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: ${{ matrix.component }}/src
           severity: CRITICAL,HIGH
           exit-code: 1
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: ${{ matrix.component }}/src/go.mod
           cache-dependency-path: ${{ matrix.component }}/src/go.sum
@@ -136,3 +149,25 @@ jobs:
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest
           govulncheck ./...
+
+  source-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Check Python for high severity findings
+        run: |
+          python -m pip install bandit==1.8.6
+          bandit -r -lll scripts
+      - name: Scan the checkout for secrets
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          exit-code: "1"

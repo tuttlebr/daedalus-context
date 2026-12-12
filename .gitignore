@@ -6,3 +6,11 @@
 **/__pycache__/
 *.py[cod]
 .DS_Store
+
+# Local credentials and development files
+.kube/
+kubeconfig
+*.kubeconfig
+*.key
+*.pem
+__pycache__/

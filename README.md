@@ -10,6 +10,13 @@ You can run source and chart checks locally without cluster credentials. Before
 installing on another cluster, review the reference profile's node names, GPU
 placement, storage classes, LAN settings and registry mirrors.
 
+Daedalus is a personal project by [Brandon Tuttle](https://github.com/tuttlebr).
+It has no company affiliation.
+
+[Get help](SUPPORT.md) · [Accessibility](SUPPORT.md#accessibility) ·
+[Contribute](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) ·
+[Report a vulnerability](SECURITY.md#report-a-vulnerability) · [License](#license)
+
 ## Start here
 
 | Goal | Start with |
@@ -186,7 +193,8 @@ Agent instructions live in [AGENTS.md](AGENTS.md) and the repository's
 
 ## License
 
-A license for the repository's original code has not been selected. Existing
+The original work in this repository is licensed under the
+[Apache License, Version 2.0](LICENSE). Existing
 [third-party notices](nemotron-retriever/chart/files/nemotron-rerank-notices/THIRD_PARTY_NOTICES.md)
 remain in force for the material they describe. See the
 [publication guide](docs/publication.md) before distributing code, images, or data.
