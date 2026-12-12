@@ -83,6 +83,13 @@ milvus:
       limits: {cpu: "1", memory: 2Gi}
   queryNode:
     replicas: 3
+    # Free a query slot before replacing it. Keep the same two available
+    # replicas as the disruption budget without reserving a fourth 64 GiB.
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
     # Segment loading needs the workers with at least 128 GiB of physical RAM.
     affinity:
       nodeAffinity:
@@ -92,16 +99,25 @@ milvus:
                 - key: kubernetes.io/hostname
                   operator: In
                   values: [daedalus-03, daedalus-04, daedalus-06]
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              topologyKey: kubernetes.io/hostname
+              labelSelector: &queryNodeSelector
+                matchLabels:
+                  app.kubernetes.io/name: milvus
+                  component: querynode
+    # A matching host with too little free memory still counts in spread.
+    # Allow a 2/1 split and cap each host at two even with fewer domains.
     topologySpreadConstraints:
-      - maxSkew: 1
+      - maxSkew: 2
+        minDomains: 3
         topologyKey: kubernetes.io/hostname
         whenUnsatisfiable: DoNotSchedule
         nodeAffinityPolicy: Honor
         nodeTaintsPolicy: Honor
-        labelSelector:
-          matchLabels:
-            app.kubernetes.io/name: milvus
-            component: querynode
+        labelSelector: *queryNodeSelector
     extraEnv: *milvusAuthEnv
     resources:
       requests: {cpu: 250m, memory: 64Gi}

@@ -18,6 +18,23 @@ Required existing Secrets are `milvus-root-credentials` (`password`) and
 managed. Changing a Secret alone does not rotate a password already stored in
 Milvus; coordinate the database credential and its consumers.
 
+## Query capacity
+
+The three query replicas each request 64 GiB and can use up to 96 GiB.
+The scheduler prefers separate hosts. A host can match the affinity rule
+even when other workloads have reserved most of its memory. In that case
+the spread rule permits two replicas on one host and the third on another.
+Losing the host with two replicas would leave only one available. Check
+memory headroom during segment loading on any host that carries two.
+
+Before an upgrade, compare allocatable memory with pod requests on each
+eligible host. The root capacity check counts Ready nodes and cannot confirm
+that the query replicas fit. The Deployment replaces one replica at a time
+without requesting a fourth slot. Wait for all three replicas and verify a
+search through the Agent before draining another host.
+
+## Object storage
+
 The bucket initialization hook reuses the pinned MinIO server image, which
 includes the `mc` client; both image references are configured in
 [values.yaml](values.yaml). The post-renderer updates the dependency's obsolete

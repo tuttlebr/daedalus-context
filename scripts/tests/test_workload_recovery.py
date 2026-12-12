@@ -208,6 +208,54 @@ elif args[0] not in ("cluster-info", "rollout"):
 
 
 class PlacementTests(unittest.TestCase):
+    def test_query_replacement_fits_two_hosts_without_a_fourth_memory_reservation(self):
+        output = subprocess.check_output(
+            ["helm", "template", "review", "nim-milvus-ms/chart",
+             "--post-renderer", "nim-milvus-ms/chart/post-render.py"],
+            cwd=ROOT, text=True,
+        )
+        resources = {(r["kind"], r["metadata"]["name"]): r["spec"]
+                     for r in yaml.safe_load_all(output)
+                     if r and r["kind"] in ("Deployment", "PodDisruptionBudget")}
+        deployment = resources["Deployment", "review-milvus-querynode"]
+        budget = resources["PodDisruptionBudget", "review-milvus-querynode"]
+        template = deployment["template"]
+        pod = template["spec"]
+        memory = pod["containers"][0]["resources"]
+        self.assertEqual(memory["requests"]["memory"], "64Gi")
+        self.assertEqual(memory["limits"]["memory"], "96Gi")
+        self.assertEqual(deployment["replicas"], 3)
+        self.assertEqual(budget["minAvailable"], 2)
+
+        # A host can match affinity and still have no room for a query pod.
+        # It counts toward skew even though it cannot accept a replica.
+        spread, = pod["topologySpreadConstraints"]
+        self.assertEqual(spread["topologyKey"], "kubernetes.io/hostname")
+        self.assertEqual(spread["whenUnsatisfiable"], "DoNotSchedule")
+        self.assertEqual(spread["nodeAffinityPolicy"], "Honor")
+        self.assertEqual(spread["nodeTaintsPolicy"], "Honor")
+        selector = spread["labelSelector"]
+        self.assertEqual(selector["matchLabels"]["component"], "querynode")
+        self.assertLessEqual(selector["matchLabels"].items(), template["metadata"]["labels"].items())
+
+        def fits(counts):
+            minimum = min(counts) if len(counts) >= spread.get("minDomains", 1) else 0
+            return max(counts) - minimum <= spread["maxSkew"]
+
+        self.assertTrue(fits([1, 1, 1]))
+        self.assertTrue(fits([2, 1, 0]))
+        self.assertTrue(fits([2, 1]))
+        self.assertFalse(fits([3, 0, 0]))
+        self.assertFalse(fits([3]))
+        preference, = pod["affinity"]["podAntiAffinity"]["preferredDuringSchedulingIgnoredDuringExecution"]
+        self.assertGreater(preference["weight"], 0)
+        self.assertEqual(preference["podAffinityTerm"], {
+            "topologyKey": spread["topologyKey"], "labelSelector": selector,
+        })
+        rolling = deployment["strategy"]["rollingUpdate"]
+        self.assertEqual(rolling["maxSurge"], 0)
+        self.assertEqual(deployment["replicas"] - rolling["maxUnavailable"], budget["minAvailable"])
+
     def test_minio_render_changes_only_placement_and_bucket_policy_command(self):
         rendered = subprocess.check_output(
             ["helm", "template", "custom-milvus", "nim-milvus-ms/chart"], cwd=ROOT, text=True)
