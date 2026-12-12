@@ -2,7 +2,7 @@
 PyYAML==6.0.2
 jsonschema==4.23.0
 Jinja2==3.1.6
-requests==2.32.4
+requests==2.33.0
 # The parser's CPU-only tests use the same web/image libraries as its image.
 fastapi==0.128.0
 Pillow==12.2.0
