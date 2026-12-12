@@ -1,5 +1,5 @@
 # Stage 1: Build the Go binary
-FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.25-alpine AS builder
 
 # Install git (required for go modules) and update all packages
 RUN apk --no-cache upgrade && apk --no-cache add git ca-certificates
@@ -32,7 +32,7 @@ FROM oven/bun:1-alpine AS opencode-installer
 RUN bun install -g opencode-ai
 
 # Stage 3: Final runtime image
-FROM alpine:3.21
+FROM alpine:3.25
 
 # Install ca-certificates, curl for health checks, tzdata for timezone,
 # gcompat + libstdc++ for Bun/opencode runtime, plus the toolchain the

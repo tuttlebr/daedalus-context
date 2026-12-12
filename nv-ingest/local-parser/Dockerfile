@@ -1,4 +1,4 @@
-FROM python:3.12.11-slim-bookworm
+FROM python:3.15.3-slim-bookworm
 ARG MODEL_REVISION=4035ffb1d8f8bafcdb867dfaf6f7514f101464f9
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     HF_HOME=/tmp/huggingface MODEL_PATH=/opt/model \
