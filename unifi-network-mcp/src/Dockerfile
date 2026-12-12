@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS builder
 
 RUN apk --no-cache upgrade && apk --no-cache add git ca-certificates
 
@@ -14,7 +14,7 @@ ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
     go build -ldflags="-w -s" -o unifi-network-mcp-server main.go
 
-FROM alpine:3.21
+FROM alpine:3.25
 
 RUN apk --no-cache add ca-certificates curl tzdata && \
     addgroup -g 1001 -S appgroup && \
