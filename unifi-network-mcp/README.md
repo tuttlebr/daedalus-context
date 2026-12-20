@@ -31,8 +31,7 @@ the certificate; the root workflow also supports explicit hostname/IP mapping.
 
 The in-cluster MCP endpoint is
 `http://unifi-network-mcp-server.daedalus.svc.cluster.local:8080/mcp`.
-External exposure defaults off. When enabled, the root workflow preserves the
-configured fixed NodePort and client CIDR; see the
+LAN access defaults to TCP port `30081` for the configured client CIDR. See the
 [external MCP prerequisite](../docs/deployment.md#external-mcp-network-prerequisite).
 Verify existing ordinary LAN clients after network changes. Use root deployment
 targets and `make render` in this folder for local chart inspection.

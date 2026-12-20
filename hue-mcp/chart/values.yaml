@@ -1,0 +1,9 @@
+# The Hue release owns the server, its credentials and its internal Service.
+serverRelease: hue-mcp-server
+service:
+  port: 8000
+  external:
+    enabled: true
+    nodePort: 30082
+    loadBalancerClass: daedalus.ai/nodeport-only
+    sourceRanges: [192.168.1.0/24]

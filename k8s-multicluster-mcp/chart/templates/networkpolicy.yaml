@@ -10,7 +10,13 @@ spec:
     matchLabels:
       {{- include "k8s-mcp.selectorLabels" . | nindent 6 }}
   ingress:
-    - fromEntities: [host, remote-node]
+    - fromEntities:
+        - host
+        - remote-node
+        {{- if .Values.service.external.enabled }}
+        # Cilium checks the Service source ranges before cross-node SNAT.
+        - world
+        {{- end }}
       toPorts: [{ports: [{port: "8080", protocol: TCP}]}]
     - fromEndpoints:
         - matchLabels:

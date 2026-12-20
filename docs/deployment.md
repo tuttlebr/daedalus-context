@@ -76,6 +76,7 @@ settings intact. Root deployment and chart validation accept:
 | URL ingestion | `URL_INGEST_VALUES_FILE` |
 | Kubernetes MCP | `K8S_MCP_VALUES_FILE` |
 | UniFi MCP | `UNIFI_MCP_VALUES_FILE` |
+| Hue MCP LAN Service | `HUE_MCP_VALUES_FILE` |
 
 Paths are resolved from the repository root. Base chart values are followed by
 the selected values file; explicit root `--set` settings take precedence. Thus
@@ -126,7 +127,8 @@ process before deployment. The default chart contract is:
 | `unifi-network-mcp-auth` | `token`; optional `next-token` | UniFi MCP |
 | `unifi-network-mcp-unifi-api` | `api-key` | UniFi controller access |
 
-Use distinct bearer tokens for the two MCP providers. Additional registry
+Use distinct bearer tokens for each MCP provider. The separate Hue release
+manages its own credentials. Additional registry
 credentials depend on where your images are hosted. Optional retriever HF auth
 and Kubernetes MCP Agent configuration are described in their chart values.
 Hindsight's owning repository creates `hindsight-runtime` from its own `.env`.
@@ -140,11 +142,38 @@ bootstrap and are not required for a new cluster.
 
 ### External MCP network prerequisite
 
-Fresh MCP deployments default to internal Services. If enabling LAN access,
-review `MCP_EXTERNAL_ENABLED`, the stable NodePorts, and
-`MCP_EXTERNAL_CLIENT_CIDR`. Reference Services use an unclaimed load-balancer
-class to retain NodePorts without allocating a new external address. Cilium
-must enforce source ranges on those Services (`bpf.lbSourceRangeAllTypes`).
+The reference configuration enables authenticated LAN access on three fixed
+TCP ports. Set `MCP_EXTERNAL_ENABLED=true` in the root `.env` so upgrades keep
+these ports open. An existing `false` setting overrides the default.
+
+| MCP server | LAN port | Root setting | Backend port |
+| --- | ---: | --- | ---: |
+| Kubernetes | 30800 | `K8S_MCP_NODE_PORT` | 8080 |
+| UniFi | 30081 | `UNIFI_MCP_NODE_PORT` | 8080 |
+| [Hue](../hue-mcp/README.md) | 30082 | `HUE_MCP_NODE_PORT` | 8000 |
+
+Use `http://<node>:<LAN-port>/mcp` with the server's bearer token. Hue also
+checks the HTTP host name. Use `hue-mcp-server` as described in the
+[Hue client instructions](../hue-mcp/README.md#lan-clients).
+The Agent keeps its existing internal URLs.
+
+Each `LoadBalancer` Service specifies its NodePort and uses the unclaimed
+`daedalus.ai/nodeport-only` class. No separate external IP is expected. On the
+reference network, Cilium must enforce `MCP_EXTERNAL_CLIENT_CIDR` on NodePorts
+before forwarding traffic (`bpf.lbSourceRangeAllTypes`). Review the client
+network before deploying. Keep ordinary LAN clients in the range.
+
+For existing servers, export the reviewed `.env` and run
+`make configure-mcp-ports`. This upgrades the Kubernetes and UniFi charts
+with their installed Helm values plus the port settings. It also installs or
+updates the Hue LAN Service. To change a single port, select its component
+with a command such as `make configure-mcp-ports COMPONENTS=hue-mcp`. A
+regular `make update` reconciles images and other server settings from `.env`
+as well.
+
+To return to internal access, set `MCP_EXTERNAL_ENABLED=false`, export the
+file again and repeat `make configure-mcp-ports`. This removes the fixed
+NodePorts and forwarded ingress rules.
 
 Preserve existing endpoints, ingress routes, and ordinary LAN clients during
 updates. Retain rollback configuration before changing exposure or credentials.
@@ -228,8 +257,9 @@ and vendored; update `Chart.yaml`, `Chart.lock`, and the archive together.
 
 ## Deploy and accept
 
-All eight components, including Hindsight, are selected by default. To deploy
-only this repository's seven services, set an explicit selection in `.env`:
+All nine components, including Hindsight and the Hue LAN Service, are selected
+by default. To deploy only the seven services that Context runs, set an
+explicit selection in `.env`:
 
 ```bash
 COMPONENTS="milvus retriever nv-ingest pdf-server url-ingest k8s-mcp unifi-mcp"
@@ -278,6 +308,7 @@ matching secrets. If the Agent requires nonempty model API-key fields, set
 in its configuration; these placeholders do not authenticate the adapters.
 Deploy the Agent from its own repository and run `make health-stack`.
 `CHECK_CONSUMER=false` is only for supported checks before the Agent exists; it
-is not consumer acceptance. Enable external MCP access after internal acceptance
-with `make enable-external-mcp`, verify ordinary LAN clients, and persist the
-approved exposure settings for subsequent updates.
+is not consumer acceptance. If you staged the installation with external MCP
+access disabled, `make enable-external-mcp` enables all three LAN ports for
+that operation. Persist the setting in `.env` for subsequent updates and
+verify access from an ordinary LAN client.

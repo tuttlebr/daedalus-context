@@ -41,9 +41,9 @@ read-only container filesystem. An init container copies the image's bundled
 configuration and skills into the config volume before startup.
 
 After the [root configuration setup](../../docs/deployment.md#configuration), deploy
-with root `make deploy COMPONENTS=k8s-mcp`. The base Service is ClusterIP.
-External access uses the configured fixed NodePort on a LoadBalancer Service
-with an unclaimed class; no separate ingress address is expected.
+with root `make deploy COMPONENTS=k8s-mcp`. The LoadBalancer Service uses a
+fixed NodePort on each node. Set `MCP_EXTERNAL_ENABLED=false` in the root
+`.env` for an internal ClusterIP Service.
 
 Use the [external MCP workflow](../../docs/deployment.md#external-mcp-network-prerequisite)
 for Cilium source-range enforcement and rollout checks. Preserve the established

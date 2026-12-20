@@ -66,7 +66,7 @@ runtime when validating extraction compatibility.
 
 | Command | Scope and prerequisites |
 | --- | --- |
-| `make validate-context` | Root contracts/tests, retriever and refresh contract tests, seven owned charts; Python and Helm, no adjacent repository |
+| `make validate-context` | Root contracts/tests, retriever and refresh contract tests, eight owned charts, Python and Helm, no adjacent repository |
 | `make validate-helm` | Context checks plus Hindsight validation when `hindsight` is selected; requires its configured checkout |
 | `make validate-local` | Full local gate, including selected Hindsight validation, Python/Go checks, image specification, and Docker Rust check build |
 | `python3 .github/scripts/check_docs.py` | Repository-local Markdown paths and section anchors; does not fetch external links |
@@ -76,11 +76,11 @@ runtime when validating extraction compatibility.
 For the full local gate without Hindsight:
 
 ```bash
-make validate-local COMPONENTS="milvus retriever nv-ingest pdf-server url-ingest k8s-mcp unifi-mcp"
+make validate-local COMPONENTS="milvus retriever nv-ingest pdf-server url-ingest k8s-mcp unifi-mcp hue-mcp"
 ```
 
 `COMPONENTS` scopes runtime and external-integration work. The local context
-contract checks cover all seven owned charts. Cluster validation reads from
+contract checks cover all eight owned charts. Cluster validation reads from
 a configured cluster. Check running workloads and consumer requests after deployment.
 
 Use focused checks during development:

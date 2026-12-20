@@ -22,14 +22,18 @@ def verify_service(service: dict, args: argparse.Namespace) -> list[str]:
         )
     if spec.get("allocateLoadBalancerNodePorts") is not True:
         errors.append("spec.allocateLoadBalancerNodePorts must be true")
-    ports = [
-        item
-        for item in spec.get("ports", [])
-        if item.get("name") == "http" and item.get("port") == args.service_port
-    ]
-    if len(ports) != 1 or ports[0].get("nodePort") != args.node_port:
+    ports = spec.get("ports", [])
+    port = ports[0] if len(ports) == 1 else {}
+    if (
+        not 1 <= args.node_port <= 65535
+        or port.get("nodePort") != args.node_port
+        or port.get("name") != "http"
+        or port.get("protocol") != "TCP"
+        or port.get("targetPort") != "http"
+        or port.get("port") != args.service_port
+    ):
         errors.append(
-            f"http service port {args.service_port} must use nodePort {args.node_port}"
+            f"expected only TCP port {args.service_port} targeting http on nodePort {args.node_port}"
         )
     if spec.get("loadBalancerSourceRanges") != [args.source_range]:
         errors.append(

@@ -7,7 +7,7 @@ approved literal `EXPECTED_CONTEXT`.
 
 ## Deploy and Update
 
-All eight components are selected by default. This one command loads `.env`,
+All nine components are selected by default. This one command loads `.env`,
 runs the deployment gates, builds and pushes selected locally owned images from
 the current checkout, reconciles the components, and checks provider health:
 
@@ -28,13 +28,18 @@ Hindsight delegates to its external owner's existing deployment workflow.
 
 Deployment does not publish a corpus or launch ingestion Jobs. `update` also
 restarts the PDF server to reload the selected corpus; other components roll
-only when their workload templates change. URL CronJobs default to suspended and MCP
-Services default to ClusterIP for a safe fresh installation.
+only when their workload templates change. URL CronJobs default to suspended.
+The [MCP LAN ports](deployment.md#external-mcp-network-prerequisite) stay fixed
+across updates. The `hue-mcp` component manages a Service and ingress policy.
+It never builds, replaces or restarts the separate Hue server.
+
+For a port change on existing MCP servers, use `make configure-mcp-ports`.
+It preserves the deployed Kubernetes and UniFi image tags and server settings.
 
 Limit any operation with the allowlisted `COMPONENTS` variable:
 
 ```bash
-make update COMPONENTS="k8s-mcp unifi-mcp"
+make update COMPONENTS="k8s-mcp unifi-mcp hue-mcp"
 make deploy COMPONENTS="milvus retriever nv-ingest"
 ```
 
@@ -142,7 +147,7 @@ preflight:
 make preflight
 scripts/contextctl health-stack \
   --environment "$ENVIRONMENT" \
-  --components hindsight milvus retriever nv-ingest pdf-server url-ingest k8s-mcp unifi-mcp
+  --components hindsight milvus retriever nv-ingest pdf-server url-ingest k8s-mcp unifi-mcp hue-mcp
 ```
 
 The direct command exits:

@@ -96,10 +96,10 @@ class SourceDeployTests(unittest.TestCase):
                     self.assertFalse(any("push" in event["args"] for event in events))
 
     def test_upstream_and_external_owners_are_reconciled_without_context_builds(self):
-        result, events = self.run_deploy(["milvus", "retriever", "hindsight"])
+        result, events = self.run_deploy(["milvus", "retriever", "hindsight", "hue-mcp"])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(any(event["kind"] == "compose" for event in events))
-        self.assertIn("COMPONENTS=milvus retriever hindsight", events[-1]["args"])
+        self.assertIn("COMPONENTS=milvus retriever hindsight hue-mcp", events[-1]["args"])
 
     def test_repeated_deploys_get_new_tags_and_preserve_selected_registry(self):
         images = []
@@ -154,7 +154,7 @@ class SourceDeployTests(unittest.TestCase):
         (checkout / "Makefile").write_text(makefile)
         env = ("EXPECTED_CONTEXT=approved-fixture\nCOMPONENTS=milvus\n"
                "K8S_MCP_IMAGE=example.invalid/from-env:1.0.0\nURL_INGEST_SUSPEND=false\n"
-               "IMAGE_PLATFORM=linux/amd64\n")
+               "IMAGE_PLATFORM=linux/amd64\nMCP_EXTERNAL_ENABLED=false\n")
         (checkout / ".env").write_text(env)
         for name in ("compose", "helm", "gate", "kubectl"):
             client = binaries / name
@@ -195,6 +195,8 @@ class SourceDeployTests(unittest.TestCase):
         self.assertTrue(tag.startswith("v1.2.3-rc.1.deploy."))
         self.assertIn(f"image.repository={repository}", helm[0]["args"])
         self.assertIn(f"image.tag={tag}", helm[0]["args"])
+        self.assertIn("service.external.enabled=false", helm[0]["args"])
+        self.assertIn("--atomic", helm[0]["args"])
         self.assertTrue(all(event["suspend"] == "false" for event in events))
         self.assertEqual((checkout / ".env").read_text(), env)
         self.assertLess(events.index(push), events.index(helm[0]))

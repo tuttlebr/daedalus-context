@@ -8,12 +8,12 @@ kubectl_bin="${KUBECTL:-kubectl}"
 # are the default externally managed Secrets of the selected context charts.
 components=("$@")
 if ((${#components[@]} == 0)); then
-  components=(milvus retriever nv-ingest pdf-server url-ingest k8s-mcp unifi-mcp)
+  components=(milvus retriever nv-ingest pdf-server url-ingest k8s-mcp unifi-mcp hue-mcp)
 fi
 required=()
 for component in "${components[@]}"; do
   case "$component" in
-    hindsight|retriever|pdf-server) ;;
+    hindsight|retriever|pdf-server|hue-mcp) ;;
     milvus) required+=(milvus-minio-credentials milvus-root-credentials) ;;
     nv-ingest) required+=(ngc-api ngc-secret nv-ingest-object-store) ;;
     url-ingest) required+=(milvus-minio-credentials milvus-root-credentials nvcr-imagepullsecret url-ingest-hf) ;;

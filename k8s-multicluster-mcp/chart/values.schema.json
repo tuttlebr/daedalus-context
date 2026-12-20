@@ -37,7 +37,22 @@
       "type": "object",
       "required": ["port", "external"],
       "properties": {
-        "port": {"type": "integer", "minimum": 1, "maximum": 65535}
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+        "external": {
+          "type": "object",
+          "required": ["enabled"],
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "nodePort": {"type": "integer", "minimum": 1, "maximum": 65535},
+            "loadBalancerClass": {"type": "string", "minLength": 1},
+            "sourceRanges": {"type": "array", "items": {"type": "string", "minLength": 1}}
+          },
+          "if": {"properties": {"enabled": {"const": true}}},
+          "then": {
+            "required": ["nodePort", "loadBalancerClass", "sourceRanges"],
+            "properties": {"sourceRanges": {"minItems": 1}}
+          }
+        }
       }
     }
   }

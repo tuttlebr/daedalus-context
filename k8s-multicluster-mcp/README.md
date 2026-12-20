@@ -34,8 +34,7 @@ The in-cluster endpoint is
 `Authorization: Bearer <token>` or `X-MCP-Token: <token>`. Existing Secrets
 provide current/next auth tokens and optional agent configuration.
 
-External access defaults off. When enabled, the root workflow uses the configured
-fixed NodePort and client CIDR. Follow the
+LAN access defaults to TCP port `30800` for the configured client CIDR. Follow the
 [external MCP prerequisite](../docs/deployment.md#external-mcp-network-prerequisite),
 preserve working LAN clients and routes, and verify the authenticated API from
 a non-node LAN source. The root workflow deploys the service-owned `chart/`;

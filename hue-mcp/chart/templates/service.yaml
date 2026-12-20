@@ -1,0 +1,52 @@
+{{- $external := .Values.service.external -}}
+{{- $selector := dict "app.kubernetes.io/name" "hue-mcp-server" "app.kubernetes.io/instance" .Values.serverRelease -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/part-of: daedalus-context
+  {{- if $external.enabled }}
+  annotations:
+    service.cilium.io/src-ranges-policy: allow
+  {{- end }}
+spec:
+  type: {{ ternary "LoadBalancer" "ClusterIP" $external.enabled }}
+  {{- if $external.enabled }}
+  loadBalancerClass: {{ $external.loadBalancerClass }}
+  allocateLoadBalancerNodePorts: true
+  loadBalancerSourceRanges:
+    {{- toYaml $external.sourceRanges | nindent 4 }}
+  sessionAffinity: ClientIP
+  sessionAffinityConfig: {clientIP: {timeoutSeconds: 3600}}
+  {{- end }}
+  selector:
+    {{- toYaml $selector | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      {{- if $external.enabled }}
+      nodePort: {{ $external.nodePort }}
+      {{- end }}
+{{- if $external.enabled }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- toYaml $selector | nindent 6 }}
+  ingress:
+    - fromEntities:
+        - host
+        - remote-node
+        # Cilium checks the Service source ranges before cross-node SNAT.
+        - world
+      toPorts: [{ports: [{port: "8000", protocol: TCP}]}]
+{{- end }}

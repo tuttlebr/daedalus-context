@@ -128,7 +128,7 @@ class SelectedValidationTests(unittest.TestCase):
         for component, variable in (
             ("milvus", "MILVUS"), ("nv-ingest", "NV_INGEST"),
             ("pdf-server", "PDF_SERVER"), ("url-ingest", "URL_INGEST"),
-            ("unifi-mcp", "UNIFI_MCP"),
+            ("k8s-mcp", "K8S_MCP"), ("unifi-mcp", "UNIFI_MCP"), ("hue-mcp", "HUE_MCP"),
         ):
             with self.subTest(component=component):
                 result = subprocess.run(

@@ -56,8 +56,9 @@ K8S_MCP_ENABLE_KUBECTL ?= false
 K8S_MCP_ENABLE_AGENT_WRITE ?= false
 K8S_MCP_VALUES_FILE ?=
 UNIFI_MCP_NODE_PORT ?= 30081
+HUE_MCP_NODE_PORT ?= 30082
 MCP_EXTERNAL_CLIENT_CIDR ?= 192.168.1.0/24
-MCP_EXTERNAL_ENABLED ?= false
+MCP_EXTERNAL_ENABLED ?= true
 UNIFI_CONTROLLER_CA_FILE ?=
 UNIFI_CONTROLLER_HOSTNAME ?=
 UNIFI_CONTROLLER_IP ?=
@@ -74,6 +75,7 @@ PDF_SERVER_CHART ?= $(ROOT_DIR)/pdf-server/chart
 URL_INGEST_CHART ?= $(ROOT_DIR)/url-ingest/chart
 K8S_MCP_CHART ?= $(ROOT_DIR)/k8s-multicluster-mcp/chart
 UNIFI_MCP_CHART ?= $(ROOT_DIR)/unifi-network-mcp/chart
+HUE_MCP_CHART ?= $(ROOT_DIR)/hue-mcp/chart
 HINDSIGHT_ROOT ?= $(abspath $(ROOT_DIR)/../daedalus-hindsight)
 HINDSIGHT_CHART ?= $(HINDSIGHT_ROOT)/charts/daedalus-hindsight
 HINDSIGHT_RELEASE ?= hindsight
@@ -84,8 +86,16 @@ NV_INGEST_VALUES_FILE ?=
 PDF_SERVER_VALUES_FILE ?=
 URL_INGEST_VALUES_FILE ?=
 UNIFI_MCP_VALUES_FILE ?=
+HUE_MCP_VALUES_FILE ?=
 # A single argument expression keeps deployment and validation on the same file.
 chart_values = $(if $(strip $($(1)_VALUES_FILE)),--values "$($(1)_VALUES_FILE)")
+# Keep the same fixed ports and client network in lint, dry-runs and upgrades.
+mcp_port_args = --set service.external.enabled="$(MCP_EXTERNAL_ENABLED)" \
+  --set service.external.nodePort="$($(1)_NODE_PORT)" \
+  $(if $(filter true,$(MCP_EXTERNAL_ENABLED)),--set-string 'service.external.sourceRanges={$(MCP_EXTERNAL_CLIENT_CIDR)}')
+mcp_service_args = $(call chart_values,$(1)) $(call mcp_port_args,$(1))
+# Helm's --wait requires an ingress address for a LoadBalancer. This class has none.
+mcp_wait_args = $(if $(filter true,$(MCP_EXTERNAL_ENABLED)),,--atomic --wait)
 # Production-safe chart defaults are used unless the operator explicitly names
 # an override. NodePort examples are never auto-discovered.
 RETRIEVER_VALUES_FILE ?= nemotron-retriever/chart/values-daedalus.yaml
@@ -151,7 +161,7 @@ ENABLE_MILVUS_MONITORING ?= false
 CHECK_CONSUMER ?= true
 CONSUMER_RETRIES ?= 2
 
-SUPPORTED_COMPONENTS := hindsight milvus retriever nv-ingest pdf-server url-ingest k8s-mcp unifi-mcp
+SUPPORTED_COMPONENTS := hindsight milvus retriever nv-ingest pdf-server url-ingest k8s-mcp unifi-mcp hue-mcp
 COMPONENTS ?= $(SUPPORTED_COMPONENTS)
 RELEASE_hindsight := $(HINDSIGHT_RELEASE)
 RELEASE_milvus := $(MILVUS_RELEASE)
@@ -160,8 +170,9 @@ RELEASE_nv-ingest := $(NV_INGEST_RELEASE)
 RELEASE_pdf-server := pdf-server
 RELEASE_k8s-mcp := k8s-mcp-server
 RELEASE_unifi-mcp := unifi-network-mcp-server
-# URL ingestion has CronJobs, not long-running workloads to restart.
-RECOVERY_RELEASE_ARGS = $(foreach component,$(filter-out url-ingest,$(COMPONENTS)),--release $(RELEASE_$(component)))
+RELEASE_hue-mcp := hue-mcp-external
+# URL ingestion owns CronJobs. The Hue access release owns no workloads.
+RECOVERY_RELEASE_ARGS = $(foreach component,$(filter-out url-ingest hue-mcp,$(COMPONENTS)),--release $(RELEASE_$(component)))
 
 UNKNOWN_COMPONENTS := $(filter-out $(SUPPORTED_COMPONENTS),$(COMPONENTS))
 
@@ -205,6 +216,10 @@ CLUSTER_TARGETS := preflight validate validate-cluster deploy-workflow deploy-re
 	healthcheck-hindsight healthcheck-milvus healthcheck-retriever healthcheck-nv-ingest healthcheck-pdf-server \
 	healthcheck-url-ingest healthcheck-k8s-mcp healthcheck-unifi-mcp
 
+MCP_ACCESS_TARGETS := configure-mcp-ports deploy-hue-mcp update-hue-mcp redeploy-hue-mcp \
+  healthcheck-hue-mcp health-provider-hue-mcp health-dependencies-hue-mcp health-integration-hue-mcp
+.PHONY: $(MCP_ACCESS_TARGETS)
+CLUSTER_TARGETS += $(MCP_ACCESS_TARGETS)
 $(CLUSTER_TARGETS): | require-context
 
 .PHONY: refresh-run refresh-status refresh-verify
@@ -300,6 +315,8 @@ show-config: ## [read-only] Print effective non-secret operational configuration
 	  'k8s-mcp agent writes' '$(K8S_MCP_ENABLE_AGENT_WRITE)' \
 	  'unifi-mcp namespace' '$(UNIFI_MCP_NAMESPACE)' \
 	  'unifi-mcp nodeport' '$(UNIFI_MCP_NODE_PORT)' \
+	  'hue-mcp nodeport' '$(HUE_MCP_NODE_PORT)' \
+	  'MCP external enabled' '$(MCP_EXTERNAL_ENABLED)' \
 	  'MCP external clients' '$(MCP_EXTERNAL_CLIENT_CIDR)' \
 	  'expected context' '$(or $(EXPECTED_CONTEXT),<required>)'
 
@@ -453,9 +470,21 @@ deploy-reconcile:
 enable-schedules: preflight ## [cluster write] Enable URL ingestion schedules after corpus acceptance.
 	@$(MAKE) --no-print-directory deploy-url-ingest URL_INGEST_SUSPEND=false
 
-enable-external-mcp: preflight ## [cluster write] Enable authenticated MCP NodePorts after internal acceptance.
-	@$(MAKE) --no-print-directory deploy-k8s-mcp MCP_EXTERNAL_ENABLED=true
-	@$(MAKE) --no-print-directory deploy-unifi-mcp MCP_EXTERNAL_ENABLED=true
+enable-external-mcp: ## [cluster write] Enable the fixed Kubernetes, UniFi and Hue MCP LAN ports.
+	@$(MAKE) --no-print-directory configure-mcp-ports MCP_EXTERNAL_ENABLED=true
+
+# The running images may have unique deployment tags absent from .env. Keep
+# both installed servers' Helm values when changing only the LAN settings.
+define configure_mcp_port
+	@$(HELM) upgrade "$(RELEASE_$(1))" "$($(2)_CHART)" --namespace "$(DAEDALUS_NAMESPACE)" \
+	  --reuse-values $(call mcp_port_args,$(2)) $(mcp_wait_args) --history-max 10 --timeout "$(ROLLOUT_TIMEOUT)"
+	$(call verify_external_mcp,$(RELEASE_$(1)),$($(2)_NODE_PORT),8080)
+endef
+
+configure-mcp-ports: preflight ## [cluster write] Reconcile selected MCP LAN ports using installed server values.
+	$(if $(filter k8s-mcp,$(COMPONENTS)),$(call configure_mcp_port,k8s-mcp,K8S_MCP))
+	$(if $(filter unifi-mcp,$(COMPONENTS)),$(call configure_mcp_port,unifi-mcp,UNIFI_MCP))
+	$(if $(filter hue-mcp,$(COMPONENTS)),@$(MAKE) --no-print-directory deploy-hue-mcp)
 
 update: preflight ## [cluster write] Reconcile selected already-published release images.
 	@"$(ROOT_DIR)/scripts/contextctl" operate --action update --components $(COMPONENTS)
@@ -477,7 +506,7 @@ recovery-status-workflow: preflight
 	@if [[ -n "$(strip $(RECOVERY_RELEASE_ARGS))" ]]; then \
 	  KUBECTL="$(KUBECTL)" python3 "$(ROOT_DIR)/scripts/workload_recovery.py" status \
 	    --context "$(EXPECTED_CONTEXT)" --namespace "$(DAEDALUS_NAMESPACE)" $(RECOVERY_RELEASE_ARGS); \
-	else echo 'URL ingestion has no long-running workloads; use make health-provider COMPONENTS=url-ingest.'; fi
+	else echo 'The selected releases have no long-running workloads to restart.'; fi
 
 redeploy: preflight ## [cluster write] Restart selected workloads without deleting durable data.
 	@"$(ROOT_DIR)/scripts/contextctl" operate --action redeploy --components $(COMPONENTS)
@@ -611,36 +640,32 @@ deploy-url-ingest:
 	  --set-file urlLists.vetpartner="$(ROOT_DIR)/url-ingest/files/vetpartner_url_links.txt" \
 	  --atomic --wait --history-max 10 --timeout "$(ROLLOUT_TIMEOUT)"
 
+define verify_external_mcp
+	@if [[ "$(MCP_EXTERNAL_ENABLED)" == true ]]; then \
+	  $(KUBECTL) --namespace="$(DAEDALUS_NAMESPACE)" get service/$(1) -o json | \
+	    python3 "$(ROOT_DIR)/scripts/verify-external-mcp-service.py" \
+	      --node-port "$(2)" --service-port "$(3)" --source-range "$(MCP_EXTERNAL_CLIENT_CIDR)"; \
+	fi
+endef
+
 deploy-k8s-mcp:
-	@image='$(K8S_MCP_IMAGE)'; repository="$${image%:*}"; tag="$${image##*:}"; external_args=(); helm_args=(); \
-	  if [[ -n "$(K8S_MCP_VALUES_FILE)" ]]; then \
-	    helm_args+=(--values "$(K8S_MCP_VALUES_FILE)"); \
-	  fi; \
-	  if [[ "$(MCP_EXTERNAL_ENABLED)" == true ]]; then \
-	    external_args+=(--set-string 'service.external.sourceRanges[0]=$(MCP_EXTERNAL_CLIENT_CIDR)'); \
-	  else \
-	    helm_args+=(--atomic --wait); \
-	  fi; \
-	  $(HELM) upgrade --install k8s-mcp-server "$(K8S_MCP_CHART)" \
+	@image='$(K8S_MCP_IMAGE)'; repository="$${image%:*}"; tag="$${image##*:}"; \
+	  $(HELM) upgrade --install k8s-mcp-server "$(K8S_MCP_CHART)" $(call mcp_service_args,K8S_MCP) \
 	    --namespace "$(DAEDALUS_NAMESPACE)" --create-namespace \
 	    --set-string image.repository="$$repository" --set-string image.tag="$$tag" \
 	    --set server.readOnly="$(K8S_MCP_READ_ONLY)" --set server.noHelm="$(K8S_MCP_NO_HELM)" \
 	    --set server.enableExec="$(K8S_MCP_ENABLE_EXEC)" \
 	    --set server.enableKubectl="$(K8S_MCP_ENABLE_KUBECTL)" \
 	    --set server.enableAgentWrite="$(K8S_MCP_ENABLE_AGENT_WRITE)" \
-	    --set service.external.enabled="$(MCP_EXTERNAL_ENABLED)" \
-	    --set service.external.nodePort="$(K8S_MCP_NODE_PORT)" "$${external_args[@]}" \
-	    "$${helm_args[@]}" --history-max 10 --timeout "$(ROLLOUT_TIMEOUT)"; \
+	    $(mcp_wait_args) --history-max 10 --timeout "$(ROLLOUT_TIMEOUT)"; \
 	  if [[ "$(MCP_EXTERNAL_ENABLED)" == true ]]; then \
 	    $(KUBECTL) --namespace="$(DAEDALUS_NAMESPACE)" rollout status \
 	      deployment/k8s-mcp-server --timeout="$(ROLLOUT_TIMEOUT)"; \
-	    $(KUBECTL) --namespace="$(DAEDALUS_NAMESPACE)" get service/k8s-mcp-server -o json | \
-	      python3 "$(ROOT_DIR)/scripts/verify-external-mcp-service.py" \
-	        --node-port "$(K8S_MCP_NODE_PORT)" --source-range "$(MCP_EXTERNAL_CLIENT_CIDR)"; \
 	  fi
+	$(call verify_external_mcp,k8s-mcp-server,$(K8S_MCP_NODE_PORT),8080)
 
 deploy-unifi-mcp:
-	@image='$(UNIFI_MCP_IMAGE)'; repository="$${image%:*}"; tag="$${image##*:}"; external_args=(); helm_args=(); \
+	@image='$(UNIFI_MCP_IMAGE)'; repository="$${image%:*}"; tag="$${image##*:}"; helm_args=(); \
 	  if [[ -n "$(UNIFI_CONTROLLER_CA_FILE)" ]]; then \
 	    helm_args+=(--set-file "controller.caBundle=$(UNIFI_CONTROLLER_CA_FILE)"); \
 	  fi; \
@@ -650,28 +675,23 @@ deploy-unifi-mcp:
 	    helm_args+=(--set-string 'controller.hostAliases[0].ip=$(UNIFI_CONTROLLER_IP)' \
 	      --set-string 'controller.hostAliases[0].hostnames[0]=$(UNIFI_CONTROLLER_HOSTNAME)'); \
 	  fi; \
-	  if [[ "$(MCP_EXTERNAL_ENABLED)" == true ]]; then \
-	    external_args+=(--set-string 'service.external.sourceRanges[0]=$(MCP_EXTERNAL_CLIENT_CIDR)'); \
-	  else \
-	    helm_args+=(--atomic --wait); \
-	  fi; \
-	  $(HELM) upgrade --install unifi-network-mcp-server "$(UNIFI_MCP_CHART)" $(call chart_values,UNIFI_MCP) \
+	  $(HELM) upgrade --install unifi-network-mcp-server "$(UNIFI_MCP_CHART)" $(call mcp_service_args,UNIFI_MCP) \
 	    --namespace "$(DAEDALUS_NAMESPACE)" --create-namespace \
 	    --set-string image.repository="$$repository" --set-string image.tag="$$tag" \
 	    --set-string controller.baseUrl="$(UNIFI_BASE_URL)" \
 	    --set controller.insecureSkipVerify="$(UNIFI_INSECURE_SKIP_VERIFY)" \
 	    --set-string controller.cidr="$(UNIFI_CONTROLLER_CIDR)" \
-	    --set service.external.enabled="$(MCP_EXTERNAL_ENABLED)" \
-	    --set service.external.nodePort="$(UNIFI_MCP_NODE_PORT)" "$${external_args[@]}" \
-	    "$${helm_args[@]}" --history-max 10 --timeout "$(ROLLOUT_TIMEOUT)"; \
+	    "$${helm_args[@]}" $(mcp_wait_args) --history-max 10 --timeout "$(ROLLOUT_TIMEOUT)"; \
 	  if [[ "$(MCP_EXTERNAL_ENABLED)" == true ]]; then \
 	    $(KUBECTL) --namespace="$(DAEDALUS_NAMESPACE)" rollout status \
 	      deployment/unifi-network-mcp-server --timeout="$(ROLLOUT_TIMEOUT)"; \
-	    $(KUBECTL) --namespace="$(DAEDALUS_NAMESPACE)" get \
-	      service/unifi-network-mcp-server -o json | \
-	      python3 "$(ROOT_DIR)/scripts/verify-external-mcp-service.py" \
-	        --node-port "$(UNIFI_MCP_NODE_PORT)" --source-range "$(MCP_EXTERNAL_CLIENT_CIDR)"; \
 	  fi
+	$(call verify_external_mcp,unifi-network-mcp-server,$(UNIFI_MCP_NODE_PORT),8080)
+
+deploy-hue-mcp:
+	@$(HELM) upgrade --install "$(RELEASE_hue-mcp)" "$(HUE_MCP_CHART)" $(call mcp_service_args,HUE_MCP) \
+	  --namespace "$(DAEDALUS_NAMESPACE)" $(mcp_wait_args) --history-max 10 --timeout "$(ROLLOUT_TIMEOUT)"
+	$(call verify_external_mcp,$(RELEASE_hue-mcp),$(HUE_MCP_NODE_PORT),8000)
 
 # Updates --------------------------------------------------------------------
 
@@ -686,6 +706,7 @@ update-pdf-server: deploy-pdf-server
 
 update-k8s-mcp: deploy-k8s-mcp
 update-unifi-mcp: deploy-unifi-mcp
+update-hue-mcp: deploy-hue-mcp
 
 # Restarts -------------------------------------------------------------------
 
@@ -718,6 +739,9 @@ redeploy-k8s-mcp:
 
 redeploy-unifi-mcp:
 	$(call restart_release,unifi-network-mcp-server,$(ROLLOUT_TIMEOUT))
+
+redeploy-hue-mcp:
+	@echo "Hue MCP runs in a separate release. Use make update COMPONENTS=hue-mcp to reconcile its LAN Service."
 
 # Health checks --------------------------------------------------------------
 
@@ -1024,6 +1048,22 @@ health-integration-unifi-mcp:
 	  env MCP_URL="http://unifi-network-mcp-server.$(UNIFI_MCP_NAMESPACE).svc.cluster.local:8080/mcp" \
 	    MCP_TOKEN_ENV=UNIFI_MCP_TOKEN python3 - < "$(ROOT_DIR)/scripts/check_mcp_contract.py"
 
+health-provider-hue-mcp:
+	@$(HELM) --namespace="$(DAEDALUS_NAMESPACE)" status "$(RELEASE_hue-mcp)" >/dev/null
+	$(call verify_external_mcp,$(RELEASE_hue-mcp),$(HUE_MCP_NODE_PORT),8000)
+
+health-dependencies-hue-mcp:
+	@$(KUBECTL) --namespace="$(DAEDALUS_NAMESPACE)" get endpointslices.discovery.k8s.io \
+	  --selector="kubernetes.io/service-name=$(RELEASE_hue-mcp)" -o json | \
+	  $(JQ) -e 'any(.items[]; any(.ports[]; .name == "http" and .port == 8000) and any(.endpoints[]; .conditions.ready == true))' >/dev/null || \
+	  { echo "No ready Hue MCP backend on port 8000." >&2; exit 1; }
+
+health-integration-hue-mcp:
+	$(call consumer_http,http://hue-mcp-server.$(DAEDALUS_NAMESPACE).svc.cluster.local:8000/readyz)
+	@$(KUBECTL) --namespace="$(AGENT_NAMESPACE)" exec -i "$(AGENT_WORKLOAD)" -- \
+	  env MCP_URL="http://hue-mcp-server.$(DAEDALUS_NAMESPACE).svc.cluster.local:8000/mcp" \
+	    MCP_TOKEN_ENV=HUE_MCP_TOKEN python3 - < "$(ROOT_DIR)/scripts/check_mcp_contract.py"
+
 healthcheck-hindsight: health-provider-hindsight health-dependencies-hindsight $(if $(filter true,$(CHECK_CONSUMER)),health-integration-hindsight)
 healthcheck-milvus: health-provider-milvus health-dependencies-milvus $(if $(filter true,$(CHECK_CONSUMER)),health-integration-milvus)
 healthcheck-retriever: health-provider-retriever health-dependencies-retriever $(if $(filter true,$(CHECK_CONSUMER)),health-integration-retriever)
@@ -1032,6 +1072,7 @@ healthcheck-pdf-server: health-provider-pdf-server health-dependencies-pdf-serve
 healthcheck-url-ingest: health-provider-url-ingest health-dependencies-url-ingest
 healthcheck-k8s-mcp: health-provider-k8s-mcp health-dependencies-k8s-mcp $(if $(filter true,$(CHECK_CONSUMER)),health-integration-k8s-mcp)
 healthcheck-unifi-mcp: health-provider-unifi-mcp health-dependencies-unifi-mcp $(if $(filter true,$(CHECK_CONSUMER)),health-integration-unifi-mcp)
+healthcheck-hue-mcp: health-provider-hue-mcp health-dependencies-hue-mcp $(if $(filter true,$(CHECK_CONSUMER)),health-integration-hue-mcp)
 
 ##@ Data operations
 
@@ -1060,7 +1101,7 @@ validate-helm: validate-context ## [read-only local] Validate context charts and
 	  $(MAKE) --no-print-directory -C "$(HINDSIGHT_ROOT)" validate >/dev/null; \
 	fi
 
-validate-context: ## [read-only local] Validate this repository's contracts, Python contract tests, and seven charts; no adjacent checkout required.
+validate-context: ## [read-only local] Validate this repository's contracts, Python contract tests, and eight charts; no adjacent checkout required.
 	@command -v python3 >/dev/null
 	@command -v "$(HELM)" >/dev/null
 	@"$(ROOT_DIR)/scripts/contextctl" validate --environment "$(ENVIRONMENT)"
@@ -1077,8 +1118,9 @@ validate-context: ## [read-only local] Validate this repository's contracts, Pyt
 	@$(HELM) lint "$(NV_INGEST_CHART)" $(call chart_values,NV_INGEST) --namespace "$(DAEDALUS_NAMESPACE)" --strict >/dev/null
 	@$(HELM) lint "$(PDF_SERVER_CHART)" $(call chart_values,PDF_SERVER) --namespace "$(DAEDALUS_NAMESPACE)" --strict >/dev/null
 	@$(HELM) lint "$(URL_INGEST_CHART)" $(call chart_values,URL_INGEST) --namespace "$(DAEDALUS_NAMESPACE)" --strict >/dev/null
-	@$(HELM) lint "$(K8S_MCP_CHART)" $(call chart_values,K8S_MCP) --namespace "$(DAEDALUS_NAMESPACE)" --strict >/dev/null
-	@$(HELM) lint "$(UNIFI_MCP_CHART)" $(call chart_values,UNIFI_MCP) --namespace "$(DAEDALUS_NAMESPACE)" --strict >/dev/null
+	@$(HELM) lint "$(K8S_MCP_CHART)" $(call mcp_service_args,K8S_MCP) --namespace "$(DAEDALUS_NAMESPACE)" --strict >/dev/null
+	@$(HELM) lint "$(UNIFI_MCP_CHART)" $(call mcp_service_args,UNIFI_MCP) --namespace "$(DAEDALUS_NAMESPACE)" --strict >/dev/null
+	@$(HELM) lint "$(HUE_MCP_CHART)" $(call mcp_service_args,HUE_MCP) --namespace "$(DAEDALUS_NAMESPACE)" --strict >/dev/null
 	@rendered="$$(mktemp)"; trap 'rm -f "$$rendered"' EXIT; \
 	  $(HELM) template "$(MILVUS_RELEASE)" "$(MILVUS_CHART)" $(call chart_values,MILVUS) --namespace "$(DAEDALUS_NAMESPACE)" --post-renderer "$(ROOT_DIR)/nim-milvus-ms/chart/post-render.py" >>"$$rendered"; \
 	  retriever_values=(); \
@@ -1088,12 +1130,13 @@ validate-context: ## [read-only local] Validate this repository's contracts, Pyt
 	  $(HELM) template "$(NV_INGEST_RELEASE)" "$(NV_INGEST_CHART)" $(call chart_values,NV_INGEST) --namespace "$(DAEDALUS_NAMESPACE)" \
 	    --post-renderer "$(ROOT_DIR)/nv-ingest/helm-post-renderer.sh" >>"$$rendered"; \
 	  $(HELM) template pdf-server "$(PDF_SERVER_CHART)" $(call chart_values,PDF_SERVER) --namespace "$(DAEDALUS_NAMESPACE)" >>"$$rendered"; \
-	  $(HELM) template k8s-mcp-server "$(K8S_MCP_CHART)" $(call chart_values,K8S_MCP) --namespace "$(DAEDALUS_NAMESPACE)" >>"$$rendered"; \
-	  $(HELM) template unifi-network-mcp-server "$(UNIFI_MCP_CHART)" $(call chart_values,UNIFI_MCP) --namespace "$(DAEDALUS_NAMESPACE)" >>"$$rendered"; \
+	  $(HELM) template k8s-mcp-server "$(K8S_MCP_CHART)" $(call mcp_service_args,K8S_MCP) --namespace "$(DAEDALUS_NAMESPACE)" >>"$$rendered"; \
+	  $(HELM) template unifi-network-mcp-server "$(UNIFI_MCP_CHART)" $(call mcp_service_args,UNIFI_MCP) --namespace "$(DAEDALUS_NAMESPACE)" >>"$$rendered"; \
+	  $(HELM) template "$(RELEASE_hue-mcp)" "$(HUE_MCP_CHART)" $(call mcp_service_args,HUE_MCP) --namespace "$(DAEDALUS_NAMESPACE)" >>"$$rendered"; \
 	  $(HELM) template url-ingest "$(URL_INGEST_CHART)" $(call chart_values,URL_INGEST) --namespace "$(DAEDALUS_NAMESPACE)" \
 	    --set-file urlLists.kubernetes="$(ROOT_DIR)/url-ingest/files/k8s_url_links.txt" \
 	    --set-file urlLists.vetpartner="$(ROOT_DIR)/url-ingest/files/vetpartner_url_links.txt" >>"$$rendered"; \
-	  ! grep -Eq 'namespace: (milvus|nv-ingest|daedalus-retriever|k8s-mcp-server|unifi-network-mcp-server)$$' "$$rendered"
+	  ! grep -Eq 'namespace: (milvus|nv-ingest|daedalus-retriever|k8s-mcp-server|unifi-network-mcp-server|hue-mcp-external)$$' "$$rendered"
 	@bash -n "$(ROOT_DIR)/scripts/check-shared-secrets.sh" \
 	  "$(ROOT_DIR)/scripts/migrate-legacy-secrets.sh" \
 	  "$(ROOT_DIR)/scripts/cleanup-legacy-stack.sh"
@@ -1153,8 +1196,9 @@ validate-cluster: preflight validate-helm ## [read-only cluster] Validate select
 	      $(HELM) template "$(RETRIEVER_RELEASE)" "$(RETRIEVER_CHART)" --namespace "$(DAEDALUS_NAMESPACE)" "$${values_args[@]}" ;; \
 	    nv-ingest) $(HELM) template "$(NV_INGEST_RELEASE)" "$(NV_INGEST_CHART)" $(call chart_values,NV_INGEST) --namespace "$(DAEDALUS_NAMESPACE)" --post-renderer "$(ROOT_DIR)/nv-ingest/helm-post-renderer.sh" ;; \
 	    pdf-server) $(HELM) template pdf-server "$(PDF_SERVER_CHART)" $(call chart_values,PDF_SERVER) --namespace "$(DAEDALUS_NAMESPACE)" ;; \
-	    k8s-mcp) $(HELM) template k8s-mcp-server "$(K8S_MCP_CHART)" $(call chart_values,K8S_MCP) --namespace "$(DAEDALUS_NAMESPACE)" ;; \
-	    unifi-mcp) $(HELM) template unifi-network-mcp-server "$(UNIFI_MCP_CHART)" $(call chart_values,UNIFI_MCP) --namespace "$(DAEDALUS_NAMESPACE)" ;; \
+	    k8s-mcp) $(HELM) template k8s-mcp-server "$(K8S_MCP_CHART)" $(call mcp_service_args,K8S_MCP) --namespace "$(DAEDALUS_NAMESPACE)" ;; \
+	    unifi-mcp) $(HELM) template unifi-network-mcp-server "$(UNIFI_MCP_CHART)" $(call mcp_service_args,UNIFI_MCP) --namespace "$(DAEDALUS_NAMESPACE)" ;; \
+	    hue-mcp) $(HELM) template "$(RELEASE_hue-mcp)" "$(HUE_MCP_CHART)" $(call mcp_service_args,HUE_MCP) --namespace "$(DAEDALUS_NAMESPACE)" ;; \
 	    url-ingest) $(HELM) template url-ingest "$(URL_INGEST_CHART)" $(call chart_values,URL_INGEST) --namespace "$(DAEDALUS_NAMESPACE)" \
 	      --set-file urlLists.kubernetes="$(ROOT_DIR)/url-ingest/files/k8s_url_links.txt" \
 	      --set-file urlLists.vetpartner="$(ROOT_DIR)/url-ingest/files/vetpartner_url_links.txt" ;; \

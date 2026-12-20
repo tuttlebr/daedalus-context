@@ -56,6 +56,11 @@ components:
     source: unifi-network-mcp/chart
     sourceRevision: 7bd3958d803eaa9fff6b56a21a50c77e0f3b17a3
     image: daedalus.ddns.me:5050/btuttle/unifi-network-mcp-server:0.2.1
+  hue-mcp:
+    source: hue-mcp/chart
+    chartVersion: 0.1.0
+    # The independent hue-mcp-server chart supplies the pod labels and HTTP port.
+    sourceRevision: ecf427e908b2cae9a925a6e37f18f735c412da89
 models:
   embedding:
     repository: nvidia/Nemotron-3.5-Embed-1B-NVFP4

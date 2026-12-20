@@ -25,7 +25,8 @@ IMAGES = {
                    ("nv-ingest-ms-tasks", "URL_INGEST_RUNNER_IMAGE")],
     "nv-ingest": [("nv-ingest-parser", "NV_INGEST_PARSER_IMAGE")],
 }
-COMPONENTS = {*IMAGES, "milvus", "retriever", "hindsight"}
+# Hue's existing server has a separate owner. Context publishes only its LAN Service.
+COMPONENTS = {*IMAGES, "milvus", "retriever", "hindsight", "hue-mcp"}
 VERSIONED_IMAGE = re.compile(r"[^\s@]+:v?\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?")
 
 

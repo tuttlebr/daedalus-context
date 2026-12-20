@@ -39,7 +39,7 @@ make validate-context
 ```
 
 `make validate-context` checks the contracts, runs the Python contract tests and
-validates all seven charts locally. It needs no cluster connection, production
+validates all eight charts locally. It needs no cluster connection, production
 credentials or Hindsight checkout. See [Contributing](CONTRIBUTING.md) for full
 source checks and tool versions.
 
@@ -66,8 +66,9 @@ collection refresh remain separate operations.
 
 ## Stack model
 
-Context owns seven services and integrates with Hindsight as an eighth.
-Deploy the consumer, `daedalus-agent`, from its own repository.
+Context runs seven services, exposes the existing Hue MCP server to LAN clients
+and delegates Hindsight to its own repository. Deploy the consumer,
+`daedalus-agent`, from its own repository.
 
 | Component selector | Owner and guide | Responsibility |
 | --- | --- | --- |
@@ -78,6 +79,7 @@ Deploy the consumer, `daedalus-agent`, from its own repository.
 | `url-ingest` | [url-ingest](url-ingest/README.md) | Source discovery, resumable refresh, embedding, and collection writes |
 | `k8s-mcp` | [k8s-multicluster-mcp](k8s-multicluster-mcp/README.md) | Authenticated Kubernetes tools |
 | `unifi-mcp` | [unifi-network-mcp](unifi-network-mcp/README.md) | Authenticated UniFi tools |
+| `hue-mcp` | [hue-mcp](hue-mcp/README.md) | LAN Service and ingress policy for the separate Hue MCP release |
 | `hindsight` | `HINDSIGHT_ROOT` / `charts/daedalus-hindsight` | Durable memory, managed in the adjacent `daedalus-hindsight` repository |
 
 ```mermaid
@@ -95,6 +97,10 @@ flowchart LR
     Gateway --> Model[Answering model]
     Agent --> Sandbox[daedalus-sandbox]
 ```
+
+LAN clients use [fixed MCP ports](docs/deployment.md#external-mcp-network-prerequisite)
+on Kubernetes nodes. The Agent continues to use internal Service DNS for
+Kubernetes, UniFi and Hue.
 
 The Agent calls Context services and the sandbox directly. It scopes requests to
 the authenticated user, collects tool results and citations, and sends retrieved

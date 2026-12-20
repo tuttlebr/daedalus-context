@@ -11,9 +11,9 @@ certificate-matching hostname for private controller certificates. Configure
 `controller.hostAliases` through the root hostname/IP settings if DNS needs an
 explicit mapping.
 
-The base Service is ClusterIP. External access uses a fixed NodePort on a
-LoadBalancer Service with an unclaimed class, without a separate ingress
-address. Follow the [external MCP workflow](../../docs/deployment.md#external-mcp-network-prerequisite),
+The LoadBalancer Service uses a fixed NodePort on each node. Set
+`MCP_EXTERNAL_ENABLED=false` in the root `.env` for an internal ClusterIP
+Service. Follow the [external MCP workflow](../../docs/deployment.md#external-mcp-network-prerequisite),
 preserve established client access, and verify the API from a non-node LAN
 client after exposure changes.
 

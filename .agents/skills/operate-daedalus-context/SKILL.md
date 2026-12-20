@@ -58,7 +58,7 @@ remaining findings and validation limits explicitly.
 
 ## Select the Root Workflow
 
-- Use `make validate-context` for this repository's contracts and seven charts
+- Use `make validate-context` for this repository's contracts and owned charts
   without credentials or adjacent checkouts. `make validate-helm` also validates
   Hindsight when selected. See [Contributing](../../../CONTRIBUTING.md) for
   tool setup and the full source gate.
@@ -71,6 +71,9 @@ remaining findings and validation limits explicitly.
   Use `make update` to reconcile already-published references. Upstream images
   stay pinned; selected Hindsight delegates to its external owner. Use
   `make redeploy` only for an intentional restart.
+- For [MCP LAN access](../../../docs/deployment.md#external-mcp-network-prerequisite)
+  on installed servers, `make configure-mcp-ports` reuses the installed Kubernetes
+  and UniFi Helm values. Their deployed image tags can differ from `.env`.
 - Diagnose in layers with `make health-provider`,
   `make health-dependencies`, and `make health-integration`.
 - Inspect restart blockers with `make recovery-status`; use `make restart`
@@ -115,6 +118,9 @@ default Secret existence checks, and capacity checks honor the selection.
   Makefile for deployment; component `make render` and `make validate-chart`
   inspect the same chart locally through `scripts/service-chart.mk`. Do not
   introduce parallel installers or standalone copies of chart resources.
+- [Hue MCP](../../../hue-mcp/README.md) is a Service and ingress policy for
+  a separately managed server. Preserve its internal release and check the
+  client Host header when verifying LAN access.
 - The reference values are specific to Daedalus hardware and networking.
   `ENVIRONMENT=development` changes acceptance policy, not placement or storage.
   Use the documented per-component `*_VALUES_FILE` inputs for another site;

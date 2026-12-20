@@ -103,11 +103,24 @@ releases:
         readyPath: /readyz
         dependencyPath: /dependencyz
         mcpPath: /mcp
+  hue-mcp:
+    owner: hue-mcp/chart
+    tier: tools
+    namespace: daedalus
+    requiredFor: []
+    services:
+      mcp:
+        name: hue-mcp-external
+        port: 8000
+        protocol: http
+        livePath: /healthz
+        readyPath: /readyz
+        mcpPath: /mcp
 profiles:
   online-required: [hindsight, milvus, retriever]
   ingestion: [milvus, retriever, nv-ingest, pdf-server, url-ingest]
-  tools: [k8s-mcp, unifi-mcp]
-  all: [hindsight, milvus, retriever, nv-ingest, pdf-server, url-ingest, k8s-mcp, unifi-mcp]
+  tools: [k8s-mcp, unifi-mcp, hue-mcp]
+  all: [hindsight, milvus, retriever, nv-ingest, pdf-server, url-ingest, k8s-mcp, unifi-mcp, hue-mcp]
 failurePolicy:
   coreChatRequiresContext: false
   reranker: fail-open

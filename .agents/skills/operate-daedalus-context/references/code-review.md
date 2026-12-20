@@ -30,6 +30,7 @@ unverified paths, so the handoff states what was actually examined.
 | Retrieval compatibility | [nemotron-retriever](../../../../nemotron-retriever/): adapters, templates, chart values | [nemotron-retriever/tests](../../../../nemotron-retriever/tests/), `make -C nemotron-retriever test` |
 | PDF corpus publication and serving | [pdf-server](../../../../pdf-server/): publication scripts, manifests, HTTP configuration | [pdf-server/tests](../../../../pdf-server/tests/), `make -C pdf-server test` |
 | Kubernetes and UniFi tools | [k8s-multicluster-mcp/src](../../../../k8s-multicluster-mcp/src/), [unifi-network-mcp/src](../../../../unifi-network-mcp/src/): handlers, clients, tools, authentication | `make -C k8s-multicluster-mcp check`, `make -C unifi-network-mcp test` |
+| MCP LAN access | Kubernetes, UniFi and [Hue](../../../../hue-mcp/README.md) Service ports, Cilium ingress and internal consumer paths | [Render tests](../../../../scripts/tests/test_mcp_exposure.py), `make validate-context` |
 
 These are navigation aids, not a frozen inventory. Follow new owned components
 and configuration introduced since this guide was written. Read recipes before

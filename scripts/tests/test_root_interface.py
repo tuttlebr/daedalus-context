@@ -117,7 +117,10 @@ class RootInterfaceTests(unittest.TestCase):
                                 container.get("imagePullPolicy"), "Always",
                                 f"{resource['kind']}/{resource['metadata']['name']} {container['name']}",
                             )
-                self.assertGreater(container_count, 0)
+                if chart.parent.name == "hue-mcp":
+                    self.assertEqual(container_count, 0, "Hue's existing release owns its pods")
+                else:
+                    self.assertGreater(container_count, 0)
 
     def test_compose_is_only_an_image_build_inventory(self) -> None:
         compose = yaml.safe_load((ROOT / "docker-compose.yaml").read_text())

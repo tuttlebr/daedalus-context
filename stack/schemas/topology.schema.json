@@ -10,7 +10,7 @@
     "releases": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["hindsight", "milvus", "retriever", "nv-ingest", "pdf-server", "url-ingest", "k8s-mcp", "unifi-mcp"],
+      "required": ["hindsight", "milvus", "retriever", "nv-ingest", "pdf-server", "url-ingest", "k8s-mcp", "unifi-mcp", "hue-mcp"],
       "properties": {
         "hindsight": { "$ref": "#/definitions/release" },
         "milvus": { "$ref": "#/definitions/release" },
@@ -19,7 +19,8 @@
         "pdf-server": { "$ref": "#/definitions/release" },
         "url-ingest": { "$ref": "#/definitions/release" },
         "k8s-mcp": { "$ref": "#/definitions/release" },
-        "unifi-mcp": { "$ref": "#/definitions/release" }
+        "unifi-mcp": { "$ref": "#/definitions/release" },
+        "hue-mcp": { "$ref": "#/definitions/release" }
       }
     },
     "profiles": {

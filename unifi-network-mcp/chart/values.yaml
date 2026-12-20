@@ -26,10 +26,10 @@ controller:
 service:
   port: 8080
   external:
-    enabled: false
+    enabled: true
     nodePort: 30081
     loadBalancerClass: daedalus.ai/nodeport-only
-    sourceRanges: []
+    sourceRanges: [192.168.1.0/24]
 resources:
   requests: {memory: 64Mi, cpu: 25m}
   limits: {memory: 256Mi, cpu: 500m}
