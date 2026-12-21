@@ -18,7 +18,7 @@ spec.loader.exec_module(MODULE)
 class VerifyExternalMcpServiceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.args = argparse.Namespace(
-            node_port=30080,
+            node_port=30800,
             source_range="192.168.1.0/24",
             service_port=8080,
             load_balancer_class="daedalus.ai/nodeport-only",
@@ -36,7 +36,7 @@ class VerifyExternalMcpServiceTests(unittest.TestCase):
                 "loadBalancerSourceRanges": ["192.168.1.0/24"],
                 "sessionAffinity": "ClientIP",
                 "ports": [{"name": "http", "port": 8080, "targetPort": "http",
-                           "protocol": "TCP", "nodePort": 30080}],
+                           "protocol": "TCP", "nodePort": 30800}],
             },
         }
 
@@ -57,11 +57,16 @@ class VerifyExternalMcpServiceTests(unittest.TestCase):
         self.assertTrue(MODULE.verify_service(self.service, self.args))
 
     def test_rejects_wrong_nodeport_and_broad_source_range(self) -> None:
-        self.service["spec"]["ports"][0]["nodePort"] = 30082
+        self.service["spec"]["ports"][0]["nodePort"] = 30080
         self.service["spec"]["loadBalancerSourceRanges"] = ["0.0.0.0/0"]
         errors = MODULE.verify_service(self.service, self.args)
-        self.assertTrue(any("nodePort 30080" in error for error in errors))
+        self.assertTrue(any("nodePort 30800" in error for error in errors))
         self.assertTrue(any("192.168.1.0/24" in error for error in errors))
+
+    def test_rejects_a_single_host_in_place_of_the_client_network(self) -> None:
+        self.service["spec"]["loadBalancerSourceRanges"] = ["192.168.1.10/32"]
+        errors = MODULE.verify_service(self.service, self.args)
+        self.assertEqual(errors, ["spec.loadBalancerSourceRanges must contain only 192.168.1.0/24"])
 
 
 if __name__ == "__main__":

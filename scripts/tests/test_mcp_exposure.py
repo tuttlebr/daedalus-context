@@ -1,9 +1,11 @@
 """Check the LAN ports, pod ingress and internal Service paths together."""
 
+import json
 import os
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 import unittest
 
 import yaml
@@ -126,6 +128,24 @@ class McpExposureTests(unittest.TestCase):
                     if resource["kind"] == "CiliumNetworkPolicy":
                         for rule in resource["spec"].get("ingress", []):
                             self.assertNotIn("world", rule.get("fromEntities", []))
+
+    def test_verifier_accepts_rendered_overrides_for_each_server(self):
+        for directory, release, _, port, node_port in SERVERS:
+            with self.subTest(release=release):
+                result = render(directory, release, "nodePort=30123", "sourceRanges={192.0.2.0/24}")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                service, = [r for r in yaml.safe_load_all(result.stdout) if r and r["kind"] == "Service"]
+                command = [
+                    sys.executable, str(ROOT / "scripts/verify-external-mcp-service.py"),
+                    "--source-range", "192.0.2.0/24", "--service-port", str(port), "--node-port",
+                ]
+                for expected, status in ((30123, 0), (node_port, 1)):
+                    check = subprocess.run(
+                        [*command, str(expected)], input=json.dumps(service), text=True, capture_output=True
+                    )
+                    self.assertEqual(check.returncode, status, check.stderr)
+                    if status:
+                        self.assertIn(f"nodePort {node_port}", check.stderr)
 
     def test_external_mode_rejects_automatic_ports_and_missing_client_ranges(self):
         for directory, release, *_ in SERVERS:
