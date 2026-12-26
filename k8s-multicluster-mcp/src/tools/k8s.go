@@ -6,12 +6,20 @@ import (
 	"github.com/tuttlebr/kubernetes-mcp-server/pkg/k8s"
 )
 
-// GetAPIResourcesTool creates a tool for discovering available API resource types in the cluster.
-func GetAPIResourcesTool() mcp.Tool {
-	return mcp.NewTool(
-		"getAPIResources",
+// newReadTool overrides mcp-go's destructive defaults only for inspection
+// handlers. Writes, dry-run requests, commands and delegated runs keep them.
+func newReadTool(name string, opts ...mcp.ToolOption) mcp.Tool {
+	return mcp.NewTool(name, append(opts,
 		mcp.WithReadOnlyHintAnnotation(true),
 		mcp.WithDestructiveHintAnnotation(false),
+		mcp.WithIdempotentHintAnnotation(true),
+	)...)
+}
+
+// GetAPIResourcesTool creates a tool for discovering available API resource types in the cluster.
+func GetAPIResourcesTool() mcp.Tool {
+	return newReadTool(
+		"getAPIResources",
 		mcp.WithDescription("Discover all available API resource types (kinds) in the Kubernetes cluster. "+
 			"Returns resource names, short names, API group, whether they are namespaced, and supported verbs. "+
 			"Results are sorted, filterable, and bounded by default to keep discovery responses compact. "+
@@ -34,10 +42,8 @@ func GetAPIResourcesTool() mcp.Tool {
 
 // ListResourcesTool creates a tool for listing resources of a specific type.
 func ListResourcesTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"listResources",
-		mcp.WithReadOnlyHintAnnotation(true),
-		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithDescription("List Kubernetes resources of a specific type. Returns compact resource names, namespaces, and common status fields by default. "+
 			"Use lowercase plural resource names (e.g. \"deployments\" not \"Deployment\"). "+
 			"Omit namespace to search across all namespaces. "+
@@ -73,10 +79,8 @@ func ListResourcesTool() mcp.Tool {
 
 // GetResourcesTool creates a tool for getting a specific resource by name.
 func GetResourcesTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getResource",
-		mcp.WithReadOnlyHintAnnotation(true),
-		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithDescription("Get the full JSON representation of a single Kubernetes resource by kind and name. "+
 			"Returns the complete resource spec, status, metadata, and labels. "+
 			"Use lowercase plural for kind. For a human-friendly summary, use describeResource instead. "+
@@ -95,7 +99,7 @@ func GetResourcesTool() mcp.Tool {
 
 // DescribeResourcesTool creates a tool for describing a resource in a human-friendly format.
 func DescribeResourcesTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"describeResource",
 		mcp.WithDescription("Get a human-friendly description of a Kubernetes resource, similar to 'kubectl describe'. "+
 			"Includes events, conditions, and related information. "+
@@ -115,10 +119,8 @@ func DescribeResourcesTool() mcp.Tool {
 
 // GetPodsLogsTools creates a tool for getting pod logs.
 func GetPodsLogsTools() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getPodsLogs",
-		mcp.WithReadOnlyHintAnnotation(true),
-		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithDescription("Retrieve stdout/stderr logs from a specific pod. "+
 			"Returns only logs from an explicit recent time window and prefixes every log line with its Kubernetes timestamp. "+
 			"If the pod has multiple containers, specify containerName "+
@@ -145,7 +147,7 @@ func GetPodsLogsTools() mcp.Tool {
 
 // GetNodeMetricsTools creates a tool for getting node-level resource usage metrics.
 func GetNodeMetricsTools() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getNodeMetrics",
 		mcp.WithDescription("Get CPU and memory resource usage metrics for a specific node. "+
 			"Requires the metrics-server to be installed in the cluster. "+
@@ -158,7 +160,7 @@ func GetNodeMetricsTools() mcp.Tool {
 
 // GetPodMetricsTool creates a tool for getting pod-level resource usage metrics.
 func GetPodMetricsTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getPodMetrics",
 		mcp.WithDescription("Get CPU and memory usage metrics for a specific pod and its containers. "+
 			"Requires the metrics-server to be installed in the cluster. "+
@@ -172,10 +174,8 @@ func GetPodMetricsTool() mcp.Tool {
 
 // GetEventsTool creates a tool for getting cluster events.
 func GetEventsTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getEvents",
-		mcp.WithReadOnlyHintAnnotation(true),
-		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithDescription("List Kubernetes events, which record state changes and errors for resources. "+
 			"Events include information about scheduling, pulling images, container crashes, OOM kills, and more. "+
 			"Useful for troubleshooting pods that won't start or resources that are failing. "+
@@ -256,7 +256,7 @@ func DeleteResourceTool() mcp.Tool {
 
 // GetIngressesTool creates a tool for finding ingresses by hostname.
 func GetIngressesTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getIngresses",
 		mcp.WithDescription("Find Kubernetes Ingress resources that match a given hostname. "+
 			"Returns ingress rules, paths, backends, and TLS configuration. "+
@@ -286,7 +286,7 @@ func RolloutRestartTool() mcp.Tool {
 
 // GetResourceYAMLTool creates a tool for exporting resources as YAML.
 func GetResourceYAMLTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getResourceYAML",
 		mcp.WithDescription("Export a Kubernetes resource as clean YAML, similar to 'kubectl get -o yaml'. "+
 			"Useful for inspecting the full resource definition, creating backups, or preparing manifests for modification. "+
@@ -305,7 +305,7 @@ func GetResourceYAMLTool() mcp.Tool {
 
 // GetResourceDiffTool creates a tool for comparing resource states.
 func GetResourceDiffTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getResourceDiff",
 		mcp.WithDescription("Compare the current state of a Kubernetes resource with a previous version or another resource. "+
 			"Shows a unified diff of the resource specs. Useful for understanding what changed after an update or comparing configurations."),
@@ -328,7 +328,7 @@ func GetResourceDiffTool() mcp.Tool {
 
 // GetNamespaceResourcesTool creates a tool for listing all resources in a namespace.
 func GetNamespaceResourcesTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getNamespaceResources",
 		mcp.WithDescription("List all resource instances within a specific namespace, optionally filtered by resource type. "+
 			"Returns a summary of each resource (name, kind, status). "+
@@ -348,10 +348,8 @@ func GetNamespaceResourcesTool() mcp.Tool {
 
 // GetResourceOwnersTool creates a tool for tracing resource ownership chains.
 func GetResourceOwnersTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getResourceOwners",
-		mcp.WithReadOnlyHintAnnotation(true),
-		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithDescription("Trace the ownership chain of a Kubernetes resource up through its owners. "+
 			"For example, Pod -> ReplicaSet -> Deployment. "+
 			"Helps understand resource dependencies and which controller manages a given resource. "+
@@ -373,7 +371,7 @@ func GetResourceOwnersTool() mcp.Tool {
 
 // GetClusterHealthTool creates a tool for checking overall cluster health.
 func GetClusterHealthTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getClusterHealth",
 		mcp.WithDescription("Get a comprehensive cluster health report including node status, control plane component health, "+
 			"and critical pod status. Optionally includes resource utilization metrics and recent warning/error events. "+
@@ -389,7 +387,7 @@ func GetClusterHealthTool() mcp.Tool {
 
 // GetResourceQuotasTool creates a tool for listing resource quotas.
 func GetResourceQuotasTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getResourceQuotas",
 		mcp.WithDescription("List ResourceQuota objects and their current usage vs. limits. "+
 			"Shows how much of allocated CPU, memory, and object count quotas are consumed. "+
@@ -404,7 +402,7 @@ func GetResourceQuotasTool() mcp.Tool {
 
 // GetLimitRangesTool creates a tool for getting limit ranges.
 func GetLimitRangesTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getLimitRanges",
 		mcp.WithDescription("List LimitRange objects that define default and maximum resource requests/limits for containers in a namespace. "+
 			"Useful for understanding why pods get default resource settings or are rejected for exceeding limits."),
@@ -415,7 +413,7 @@ func GetLimitRangesTool() mcp.Tool {
 
 // GetTopPodsTool creates a tool for getting top pods by resource usage.
 func GetTopPodsTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getTopPods",
 		mcp.WithDescription("Get the top resource-consuming pods, similar to 'kubectl top pods'. "+
 			"Returns pods sorted by CPU or memory usage. Requires metrics-server to be installed. "+
@@ -433,7 +431,7 @@ func GetTopPodsTool() mcp.Tool {
 
 // GetTopNodesTool creates a tool for getting top nodes by resource utilization.
 func GetTopNodesTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getTopNodes",
 		mcp.WithDescription("Get nodes ranked by resource utilization, similar to 'kubectl top nodes'. "+
 			"Returns CPU usage, memory usage, and pod count per node. Requires metrics-server. "+
@@ -449,7 +447,7 @@ func GetTopNodesTool() mcp.Tool {
 
 // GetPodDebugInfoTool creates a tool for comprehensive pod debugging.
 func GetPodDebugInfoTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getPodDebugInfo",
 		mcp.WithDescription("Get comprehensive debugging information for a pod in a single call. "+
 			"Includes pod conditions, container statuses (running/waiting/terminated with reasons), "+
@@ -476,7 +474,7 @@ func GetPodDebugInfoTool() mcp.Tool {
 
 // GetServiceEndpointsTool creates a tool for listing service endpoints.
 func GetServiceEndpointsTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getServiceEndpoints",
 		mcp.WithDescription("List all endpoints (backing pods) for a Kubernetes Service, with their IP addresses, ports, and health status. "+
 			"Useful for verifying that a service has healthy backend pods and traffic can be routed correctly."),
@@ -492,7 +490,7 @@ func GetServiceEndpointsTool() mcp.Tool {
 
 // GetNetworkPoliciesTool creates a tool for listing network policies.
 func GetNetworkPoliciesTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getNetworkPolicies",
 		mcp.WithDescription("List NetworkPolicy objects in a namespace and show which pods they affect. "+
 			"Optionally filter to policies affecting a specific pod. "+
@@ -510,7 +508,7 @@ func GetNetworkPoliciesTool() mcp.Tool {
 
 // GetSecurityContextTool creates a tool for inspecting pod security contexts.
 func GetSecurityContextTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getSecurityContext",
 		mcp.WithDescription("Inspect the security context configuration for a pod and all its containers. "+
 			"Shows runAsUser, runAsGroup, fsGroup, capabilities, privileged mode, read-only root filesystem, "+
@@ -527,7 +525,7 @@ func GetSecurityContextTool() mcp.Tool {
 
 // GetResourceHistoryTool creates a tool for getting recent changes and events for a resource.
 func GetResourceHistoryTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getResourceHistory",
 		mcp.WithDescription("Get recent events and changes for a specific resource over a time window. "+
 			"Shows events associated with the resource such as scaling, updates, failures, and scheduling decisions. "+
@@ -577,7 +575,7 @@ func ExecInPodTool() mcp.Tool {
 			mcp.Description("Namespace where the pod is running.")),
 		mcp.WithString("command", mcp.Required(),
 			mcp.Description("Command to execute as a single string. Shell pipes, redirects, and expansions are not interpreted. "+
-				"Examples: \"ls -la /app\", \"cat /etc/config/settings.yaml\", \"printenv DATABASE_URL\".")),
+				"Examples: \"ls -la /app\", \"id\". Avoid commands that print credentials.")),
 		mcp.WithString("container",
 			mcp.Description("Target container name within the pod. Required if the pod has multiple containers. "+
 				"Omit if the pod has only one container.")),
@@ -631,7 +629,7 @@ func CopyFromPodTool() mcp.Tool {
 
 // ListNamespacesTool creates a tool for listing all namespaces.
 func ListNamespacesTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"listNamespaces",
 		mcp.WithDescription("List all namespaces in the Kubernetes cluster with their status (Active/Terminating) and labels. "+
 			"Use this to discover available namespaces before querying resources within them."),
@@ -643,7 +641,7 @@ func ListNamespacesTool() mcp.Tool {
 
 // GetRolloutStatusTool creates a tool for checking workload rollout status.
 func GetRolloutStatusTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getRolloutStatus",
 		mcp.WithDescription("Get the rollout status of a workload, similar to 'kubectl rollout status'. "+
 			"Shows replica counts (desired, ready, available, updated), conditions, and whether the rollout is complete. "+
@@ -680,22 +678,18 @@ func ScaleResourceTool() mcp.Tool {
 
 // ListContextsTool creates a tool for listing available kubeconfig contexts.
 func ListContextsTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"listContexts",
-		mcp.WithReadOnlyHintAnnotation(true),
-		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithDescription("List all available kubeconfig contexts and identify which one is currently active. "+
 			"Each context represents a different cluster/user/namespace combination. "+
-			"Use this to discover available clusters before switching with switchContext."),
+			"Verify the target before making changes. This server cannot switch contexts."),
 	)
 }
 
 // GetClusterSummaryTool creates a tool for getting a concise, high-level cluster status overview.
 func GetClusterSummaryTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getClusterSummary",
-		mcp.WithReadOnlyHintAnnotation(true),
-		mcp.WithDestructiveHintAnnotation(false),
 		mcp.WithDescription("Get a concise, high-level summary of the entire Kubernetes cluster's current status in a single call. "+
 			"Returns the active context, server version, node health, namespace listing, workload health per namespace "+
 			"(deployments, statefulsets, daemonsets, jobs), pod phase counts, control plane status, and recent warning events. "+

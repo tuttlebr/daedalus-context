@@ -8,7 +8,7 @@ import (
 
 // GetGPUClusterOverviewTool creates a tool for getting a comprehensive GPU status overview across the cluster.
 func GetGPUClusterOverviewTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getGPUClusterOverview",
 		mcp.WithDescription("Get a comprehensive overview of GPU resources across the entire Kubernetes cluster. "+
 			"Returns nodes with GPU capacity (nvidia.com/gpu), GPU labels and taints, NVIDIA device plugin daemonset status, "+
@@ -27,7 +27,7 @@ func GetGPUClusterOverviewTool() mcp.Tool {
 
 // DiagnoseGPUSchedulingTool creates a tool for diagnosing GPU scheduling issues for a specific pod.
 func DiagnoseGPUSchedulingTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"diagnoseGPUScheduling",
 		mcp.WithDescription("Diagnose why a specific pod cannot schedule on or use GPU nodes. "+
 			"Checks the pod's GPU resource requests, node binding, scheduler constraints, tolerations versus node taints, "+
@@ -44,7 +44,7 @@ func DiagnoseGPUSchedulingTool() mcp.Tool {
 
 // GetGPUOperatorHealthTool creates a tool for checking NVIDIA GPU operator and device plugin health.
 func GetGPUOperatorHealthTool() mcp.Tool {
-	return mcp.NewTool(
+	return newReadTool(
 		"getGPUOperatorHealth",
 		mcp.WithDescription("Get a deep health check of the NVIDIA GPU operator and device plugin stack. "+
 			"Checks the device plugin daemonset status and recent logs, GPU operator deployment status and recent logs, "+

@@ -9,8 +9,21 @@ import (
 	"github.com/tuttlebr/kubernetes-mcp-server/pkg/helm"
 )
 
-// HelmInstall returns a handler function for the helmInstall tool
+// Helm treats the empty mode as permission to apply. Only omission should
+// select that default, even when a caller bypasses input schema validation.
+func helmDryRun(args map[string]any) (string, error) {
+	value, exists := args["dryRun"]
+	if !exists {
+		return "", nil
+	}
+	mode, ok := value.(string)
+	if !ok || (mode != "client" && mode != "server") {
+		return "", fmt.Errorf("parameter dryRun must be \"client\" or \"server\"")
+	}
+	return mode, nil
+}
 
+// HelmInstall returns a handler function for the helmInstall tool
 func HelmInstall(client *helm.Client) func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := request.Params.Arguments.(map[string]interface{})
@@ -29,6 +42,11 @@ func HelmInstall(client *helm.Client) func(ctx context.Context, request mcp.Call
 		}
 
 		namespace := getStringArg(args, "namespace", "default")
+
+		dryRun, err := helmDryRun(args)
+		if err != nil {
+			return nil, err
+		}
 
 		values := make(map[string]interface{})
 		if v, exists := args["values"]; exists {
@@ -80,7 +98,7 @@ func HelmInstall(client *helm.Client) func(ctx context.Context, request mcp.Call
 			WaitForJobs:              getBoolArg(args, "waitForJobs", false),
 			Timeout:                  timeout,
 			Atomic:                   getBoolArg(args, "atomic", false),
-			DryRunOption:             getStringArg(args, "dryRun", ""),
+			DryRunOption:             dryRun,
 			HideSecret:               getBoolArg(args, "hideSecret", false),
 			Force:                    getBoolArg(args, "force", false),
 			Replace:                  getBoolArg(args, "replace", false),
@@ -127,6 +145,11 @@ func HelmUpgrade(client *helm.Client) func(ctx context.Context, request mcp.Call
 		}
 
 		namespace := getStringArg(args, "namespace", "default")
+
+		dryRun, err := helmDryRun(args)
+		if err != nil {
+			return nil, err
+		}
 
 		values := make(map[string]interface{})
 		if v, exists := args["values"]; exists {
@@ -175,7 +198,7 @@ func HelmUpgrade(client *helm.Client) func(ctx context.Context, request mcp.Call
 			Timeout:                  upgradeTimeout,
 			Atomic:                   getBoolArg(args, "atomic", false),
 			CleanupOnFail:            getBoolArg(args, "cleanupOnFail", false),
-			DryRunOption:             getStringArg(args, "dryRun", ""),
+			DryRunOption:             dryRun,
 			Force:                    getBoolArg(args, "force", false),
 			DisableHooks:             getBoolArg(args, "noHooks", false),
 			SkipCRDs:                 getBoolArg(args, "skipCRDs", false),

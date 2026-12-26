@@ -86,7 +86,7 @@ func HelmInstallTool() mcp.Tool {
 			mcp.Description("Delete the release on failure (implies --wait). Rolls back automatically on error.")),
 
 		// Dry-run / testing
-		mcp.WithString("dryRun",
+		mcp.WithString("dryRun", mcp.Enum("client", "server"),
 			mcp.Description("Simulate the install without applying changes. "+
 				"\"client\" performs a local render with no cluster connection; "+
 				"\"server\" sends the manifests to the server for validation only.")),
@@ -196,7 +196,7 @@ func HelmUpgradeTool() mcp.Tool {
 			mcp.Description("Delete new resources created during a failed upgrade.")),
 
 		// Dry-run / testing
-		mcp.WithString("dryRun",
+		mcp.WithString("dryRun", mcp.Enum("client", "server"),
 			mcp.Description("Simulate the upgrade without applying changes. "+
 				"\"client\" performs a local render with no cluster connection; "+
 				"\"server\" sends the manifests to the server for validation only.")),
@@ -251,7 +251,7 @@ func HelmUninstallTool() mcp.Tool {
 
 // HelmListTool returns the MCP tool definition for listing Helm releases.
 func HelmListTool() mcp.Tool {
-	return mcp.NewTool("helmList",
+	return newReadTool("helmList",
 		mcp.WithDescription("List Helm releases with their status, chart version, app version, and last update time. "+
 			"Equivalent to 'helm list'. Use this to discover installed releases before running helmGet, helmUpgrade, or helmUninstall."),
 		mcp.WithString("namespace", mcp.Required(),
@@ -261,7 +261,7 @@ func HelmListTool() mcp.Tool {
 
 // HelmGetTool returns the MCP tool definition for getting Helm release details.
 func HelmGetTool() mcp.Tool {
-	return mcp.NewTool("helmGet",
+	return newReadTool("helmGet",
 		mcp.WithDescription("Get detailed information about a specific Helm release, including its chart, values, "+
 			"and manifest. Equivalent to 'helm get all'. "+
 			"For release revision history, use helmHistory instead."),
@@ -274,7 +274,7 @@ func HelmGetTool() mcp.Tool {
 
 // HelmHistoryTool returns the MCP tool definition for getting Helm release history.
 func HelmHistoryTool() mcp.Tool {
-	return mcp.NewTool("helmHistory",
+	return newReadTool("helmHistory",
 		mcp.WithDescription("Get the revision history of a Helm release, showing all past upgrades and rollbacks. "+
 			"Equivalent to 'helm history'. Shows revision number, status, chart version, and description for each revision. "+
 			"Use the revision number with helmRollback to revert to a previous version."),
@@ -320,7 +320,7 @@ func HelmRepoAddTool() mcp.Tool {
 
 // HelmRepoListTool returns the MCP tool definition for listing configured Helm repositories.
 func HelmRepoListTool() mcp.Tool {
-	return mcp.NewTool("helmRepoList",
+	return newReadTool("helmRepoList",
 		mcp.WithDescription("List all configured Helm chart repositories with their names and URLs. "+
 			"Equivalent to 'helm repo list'. Use this to verify which repositories are available "+
 			"before installing charts with helmInstall."),

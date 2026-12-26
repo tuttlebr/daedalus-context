@@ -116,6 +116,15 @@ into a restart loop.
 - Read-only mode omits Kubernetes and Helm mutations and forces agent inspection.
   Exec, direct kubectl, and agent writes require their separate capability gates
   as well as write-enabled server mode and appropriate RBAC.
+- `tools/list` marks inspection tools as read-only, idempotent and
+  non-destructive. Manifest validation uses the Kubernetes create API in dry-run
+  mode and keeps the same conservative hints as writes, command execution and
+  delegated runs. Hints describe possible effects. Clients still enforce their
+  own authorization policies.
+- Use `dryRun: "client"` or `dryRun: "server"` to preview Helm installs and
+  upgrades. Omitting `dryRun` applies the change. Pass a boolean for
+  `devopsAgent.readOnly`. Malformed mode arguments stop the call before
+  dispatch, and a client cannot override server-enforced inspection mode.
 - Every registered tool passes through the audit wrapper. Logs include tool,
   capability, status, duration, and errors.
 - Structured and text responses pass through secret redaction and output bounds.

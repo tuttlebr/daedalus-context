@@ -8,6 +8,18 @@ import (
 	"github.com/tuttlebr/kubernetes-mcp-server/pkg/agent"
 )
 
+func agentReadOnly(args map[string]any, forceReadOnly bool) (bool, error) {
+	value, exists := args["readOnly"]
+	if !exists {
+		return forceReadOnly, nil
+	}
+	readOnly, ok := value.(bool)
+	if !ok {
+		return false, fmt.Errorf("parameter readOnly must be a boolean")
+	}
+	return forceReadOnly || readOnly, nil
+}
+
 // DevopsAgent returns a handler function for the devopsAgent tool.
 func DevopsAgent(agentClient *agent.Client, forceReadOnly bool) func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -23,9 +35,9 @@ func DevopsAgent(agentClient *agent.Client, forceReadOnly bool) func(ctx context
 
 		namespace := getStringArg(args, "namespace", "")
 		model := getStringArg(args, "model", "")
-		readOnly := getBoolArg(args, "readOnly", false)
-		if forceReadOnly {
-			readOnly = true
+		readOnly, err := agentReadOnly(args, forceReadOnly)
+		if err != nil {
+			return nil, err
 		}
 
 		timeout := 300
