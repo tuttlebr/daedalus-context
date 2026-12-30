@@ -34,6 +34,8 @@ embedder:
       effect: NoSchedule
 
 reranker:
+  # Keep four GPU slots fed while the adapter prepares the next requests.
+  rankingConcurrency: 8
   # The L40S runs the NVFP4 checkpoint with weight-only FP4 kernels.
   nodeSelector:
     kubernetes.io/arch: amd64

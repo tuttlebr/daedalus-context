@@ -157,6 +157,10 @@ class ChartRenderTests(unittest.TestCase):
             "kubernetes.io/arch": "amd64", "nvidia.com/gpu.product": "NVIDIA-L40S",
             "kubernetes.io/hostname": "daedalus-02",
         })
+        adapter = next(c for c in deployments[1]["reranker"]["containers"] if c["name"] == "nim-compat")
+        env = {item["name"]: item.get("value") for item in adapter["env"]}
+        self.assertEqual(env["RANKING_CONCURRENCY"], "8")
+        self.assertNotEqual(helm_template("--set", "reranker.rankingConcurrency=9").returncode, 0)
         for role in ("reranker", "embedder"):
             servers = [next(c for c in pods[role]["containers"] if c["name"] == role)
                        for pods in deployments]

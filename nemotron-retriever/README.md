@@ -115,6 +115,13 @@ Native `/classify` requests can be proxied for multimodal ranking, while the
 
 ## Capacity and availability
 
+The reference profile lets the adapter keep up to eight classification
+requests in flight across all callers. vLLM still runs at most four sequences
+at a time. This overlaps HTTP and template processing with GPU work. The
+base chart uses four requests. When tuning `reranker.rankingConcurrency`,
+measure short searches alongside longer batches and verify relevance order,
+timeouts and queueing for both workloads.
+
 Consult the role values for context lengths, resource requests, GPU requirements,
 and cache sizes. Cache capacity must accommodate the pinned weights and any
 retained revisions. Do not delete model PVCs or assume they can shrink during
