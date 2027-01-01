@@ -44,6 +44,13 @@ When overriding `extraArgs`, preserve the complete argument list: Helm replaces
 lists instead of appending to them. The embedder has its own memory/placement
 settings; changing the reranker does not require moving it.
 
+The [reference values](chart/values-daedalus.yaml) set `VLLM_NO_USAGE_STATS=1`
+and `HF_HUB_DISABLE_TELEMETRY=1` on both model servers. Preserve both entries
+when overriding either `extraEnv` list. A change to these flags replaces the
+affected pod. With one replica per role, roll one server at a time and check
+the embedding and ranking APIs between changes. Model downloads still use
+Hugging Face Hub when the pinned revision is absent from the cache.
+
 ## Request contracts
 
 Default in-cluster endpoints:

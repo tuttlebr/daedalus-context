@@ -140,6 +140,22 @@ class ChartRenderTests(unittest.TestCase):
             {"role": "document", "content": [{"type": "image"}, {"type": "text", "text": "Text"}]},
         ]), "[IMG] query: Question\n\npassage: Text")
 
+    def test_reference_model_servers_opt_out_of_usage_reporting(self):
+        rendered = helm_template("--values", str(CHART_DIR / "values-daedalus.yaml"))
+        self.assertEqual(rendered.returncode, 0, rendered.stderr)
+        deployments = {
+            doc["metadata"]["labels"]["app.kubernetes.io/component"]:
+                doc["spec"]["template"]["spec"]["containers"]
+            for doc in yaml.safe_load_all(rendered.stdout) if doc and doc["kind"] == "Deployment"
+        }
+        self.assertEqual(set(deployments), {"embedder", "reranker"})
+        for component, containers in deployments.items():
+            with self.subTest(component=component):
+                server = next(c for c in containers if c["name"] == component)
+                for name in ("VLLM_NO_USAGE_STATS", "HF_HUB_DISABLE_TELEMETRY"):
+                    values = [item.get("value") for item in server["env"] if item["name"] == name]
+                    self.assertEqual(values, ["1"])
+
     def test_reference_reranker_placement_preserves_serving_and_storage_contracts(self):
         base = helm_template()
         reference = helm_template("--values", str(CHART_DIR / "values-daedalus.yaml"))

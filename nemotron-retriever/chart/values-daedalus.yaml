@@ -10,6 +10,11 @@ networkPolicy:
       - 192.168.1.0/24
 
 embedder:
+  extraEnv:
+    - name: VLLM_NO_USAGE_STATS
+      value: "1"
+    - name: HF_HUB_DISABLE_TELEMETRY
+      value: "1"
   # This vLLM profile needs discrete GPU memory; GB10 shares RAM with the host.
   nodeSelector:
     kubernetes.io/arch: amd64
@@ -34,6 +39,11 @@ embedder:
       effect: NoSchedule
 
 reranker:
+  extraEnv:
+    - name: VLLM_NO_USAGE_STATS
+      value: "1"
+    - name: HF_HUB_DISABLE_TELEMETRY
+      value: "1"
   # Keep four GPU slots fed while the adapter prepares the next requests.
   rankingConcurrency: 8
   # The L40S runs the NVFP4 checkpoint with weight-only FP4 kernels.
