@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from refresh import RefreshFailed, process_batch, run
 from refresh_fetch import fetch, RedirectParser
 from refresh_html import materialize
-from refresh_milvus import Store, StoreUnavailable
+from refresh_milvus import Store
 from refresh_state import State, RunReport, contract_fingerprint, digest
 from test_refresh_retries import contract
 

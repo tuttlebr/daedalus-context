@@ -393,10 +393,7 @@ func dependencyCheckerFromDefaults(defaults handlers.ClientDefaults) (dependency
 	if err != nil {
 		return nil, err
 	}
-	return func(ctx context.Context) error {
-		_, err := client.GetJSON(ctx, "/v1/info", nil)
-		return err
-	}, nil
+	return client.CheckConnection, nil
 }
 
 func getOptionalEnvBool(key string) *bool {

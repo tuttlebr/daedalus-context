@@ -78,8 +78,6 @@ def legacy_client():
 def extract_batch(paths: list[str], contract: dict, kind: str) -> tuple[list, list[str]]:
     from nv_ingest_client.client import Ingestor
     old = legacy_client()
-    embedding = contract["embedding"]
-    chunking = contract["chunking"]
     # PDF extraction can outlive a short HTTP read on a thousand-page manual.
     # Keep transport waits bounded without treating normal extraction time as
     # a terminal failure. HTML requests retain the shorter deadline.
@@ -107,7 +105,6 @@ def extract_batch(paths: list[str], contract: dict, kind: str) -> tuple[list, li
 
 
 def physical_collection(alias: str, generation: str) -> str:
-    import re
     if not re.fullmatch(r"[a-z][a-z0-9_]*", alias) or not re.fullmatch(r"[a-z][a-z0-9_]*", generation):
         raise ValueError("collection alias and generation must be lowercase Milvus identifiers")
     # The model-specific database isolates vector spaces; consumers retain
@@ -147,8 +144,7 @@ def process_batch(batch: list[tuple[str, Path, dict]], contract: dict, kind: str
 
 
 def run(contract: dict, alias: str, state_root: Path, cache: Path,
-        pdf_root: Path, *, bootstrap_cache: Path | None = None, limit: int = 0,
-        budget_seconds: float = 75600) -> dict:
+        pdf_root: Path, *, limit: int = 0, budget_seconds: float = 75600) -> dict:
     collection = contract["collections"][alias]
     fingerprint = contract_fingerprint(contract)
     generation = contract["generation"]

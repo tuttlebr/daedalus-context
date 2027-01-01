@@ -1,6 +1,4 @@
-import importlib.util
 import json
-import math
 import os
 import subprocess
 import sys
@@ -10,7 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from refresh_state import State, RunReport, collection_lock, contract_fingerprint, atomic_json, refresh_owned
+from refresh_state import State, RunReport, collection_lock, atomic_json, refresh_owned
 from refresh_milvus import Store, prepare_rows
 from refresh_fetch import fetch, SourceRemoved
 from refresh_monitor import status, metrics

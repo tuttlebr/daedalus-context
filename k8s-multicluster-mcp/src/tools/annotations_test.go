@@ -44,7 +44,7 @@ func TestMutationToolsRetainDestructiveAnnotations(t *testing.T) {
 	for _, tool := range []mcp.Tool{
 		ValidateManifestTool(), CreateOrUpdateResourceJSONTool(), CreateOrUpdateResourceYAMLTool(),
 		DeleteResourceTool(), RolloutRestartTool(), ScaleResourceTool(), RemediateGPUIssueTool(),
-		ExecInPodTool(), RunKubectlCommandTool(), DevopsAgentTool(), SwitchContextTool(),
+		ExecInPodTool(), RunKubectlCommandTool(), DevopsAgentTool(),
 		HelmInstallTool(), HelmUpgradeTool(), HelmUninstallTool(), HelmRollbackTool(), HelmRepoAddTool(),
 	} {
 		if tool.Annotations.ReadOnlyHint == nil || *tool.Annotations.ReadOnlyHint ||

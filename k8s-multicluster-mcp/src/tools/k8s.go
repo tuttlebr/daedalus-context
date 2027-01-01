@@ -588,45 +588,6 @@ func ExecInPodTool() mcp.Tool {
 	)
 }
 
-// PortForwardTool creates a tool for port forwarding to pods.
-func PortForwardTool() mcp.Tool {
-	return mcp.NewTool(
-		"portForward",
-		mcp.WithDescription("Set up temporary port forwarding from the MCP server host to a pod, similar to 'kubectl port-forward'. "+
-			"Creates a tunnel for a limited duration. Useful for accessing pod services that are not externally exposed. "+
-			"WRITE OPERATION: only available when server is not in read-only mode."),
-		mcp.WithString("name", mcp.Required(),
-			mcp.Description("Exact name of the pod to forward to.")),
-		mcp.WithString("namespace", mcp.Required(),
-			mcp.Description("Namespace where the pod is running.")),
-		mcp.WithString("ports", mcp.Required(),
-			mcp.Description("Port mapping in the format \"localPort:remotePort\" or just \"port\" (same local and remote). "+
-				"Examples: \"8080:80\" (local 8080 -> pod 80), \"5432\" (local 5432 -> pod 5432).")),
-		mcp.WithNumber("duration",
-			mcp.Description("Duration in seconds to keep the port forward active before it automatically closes. Default: 60."),
-			mcp.DefaultNumber(60)),
-	)
-}
-
-// CopyFromPodTool creates a tool for copying files from pod containers.
-func CopyFromPodTool() mcp.Tool {
-	return mcp.NewTool(
-		"copyFromPod",
-		mcp.WithDescription("Copy a file or directory from a pod container to the local filesystem, similar to 'kubectl cp'. "+
-			"WRITE OPERATION: only available when server is not in read-only mode."),
-		mcp.WithString("name", mcp.Required(),
-			mcp.Description("Exact name of the pod to copy from.")),
-		mcp.WithString("namespace", mcp.Required(),
-			mcp.Description("Namespace where the pod is running.")),
-		mcp.WithString("srcPath", mcp.Required(),
-			mcp.Description("Absolute path inside the container to copy from. Example: \"/var/log/app.log\", \"/tmp/data/\".")),
-		mcp.WithString("destPath", mcp.Required(),
-			mcp.Description("Destination path on the MCP server's local filesystem. Example: \"/tmp/app.log\".")),
-		mcp.WithString("container",
-			mcp.Description("Target container name within the pod. Required if the pod has multiple containers.")),
-	)
-}
-
 // ListNamespacesTool creates a tool for listing all namespaces.
 func ListNamespacesTool() mcp.Tool {
 	return newReadTool(
@@ -725,17 +686,5 @@ func RunKubectlCommandTool() mcp.Tool {
 		mcp.WithNumber("timeout",
 			mcp.Description("Maximum execution time in seconds. Default: 30. Max: 300."),
 			mcp.DefaultNumber(30)),
-	)
-}
-
-// SwitchContextTool creates a tool for switching the active kubeconfig context.
-func SwitchContextTool() mcp.Tool {
-	return mcp.NewTool(
-		"switchContext",
-		mcp.WithDescription("Deprecated and not registered by default. Process-global context switching is unsafe for concurrent HTTP MCP usage. "+
-			"Run separate server instances or use a request/session-scoped multi-cluster model instead."),
-		mcp.WithString("context", mcp.Required(),
-			mcp.Description("Exact name of the kubeconfig context to switch to. "+
-				"Use listContexts to discover available context names.")),
 	)
 }

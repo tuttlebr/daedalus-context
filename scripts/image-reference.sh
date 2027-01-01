@@ -15,10 +15,3 @@ require_semver_image_ref() {
     return 1
   fi
 }
-
-semver_image_tag() {
-  local image_ref="$1"
-  local tag="${image_ref##*:}"
-
-  printf '%s\n' "${tag#v}"
-}
