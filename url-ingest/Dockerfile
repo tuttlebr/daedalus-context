@@ -1,4 +1,4 @@
-FROM rust:1.90.0-alpine3.21 AS build
+FROM rust:1.100.1-alpine3.21 AS build
 ARG TARGETARCH
 ENV PATH="/usr/local/cargo/bin:${PATH}"
 
@@ -32,7 +32,7 @@ RUN rustup component add rustfmt clippy && \
   cargo clippy --target "$(cat /tmp/rust_target)" -- -D warnings && \
   cargo test --target "$(cat /tmp/rust_target)"
 
-FROM alpine:3.21
+FROM alpine:3.25
 
 RUN apk add --no-cache ca-certificates && \
   addgroup -S app && \
