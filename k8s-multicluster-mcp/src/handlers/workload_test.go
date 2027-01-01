@@ -112,7 +112,7 @@ func TestWorkloadPreconditions(t *testing.T) {
 						t.Error(err)
 						return
 					}
-					checkWorkloadPatch(t, op, r.Header.Get("Content-Type"), patch, tc.args)
+					checkWorkloadPatch(t, op, r.Header.Get("Content-Type"), &patch, tc.args)
 					// Model optimistic concurrency and UID immutability independently.
 					switch {
 					case patch.ResourceVersion != "" && patch.ResourceVersion != "42":
@@ -150,7 +150,7 @@ func TestWorkloadPreconditions(t *testing.T) {
 	}
 }
 
-func checkWorkloadPatch(t *testing.T, op, contentType string, patch appsv1.Deployment, args map[string]any) {
+func checkWorkloadPatch(t *testing.T, op, contentType string, patch *appsv1.Deployment, args map[string]any) {
 	t.Helper()
 	wantType := types.StrategicMergePatchType
 	if op == "scaleResource" {
