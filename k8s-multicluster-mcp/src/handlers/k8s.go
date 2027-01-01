@@ -516,8 +516,21 @@ func GetIngresses(client *k8s.Client) func(ctx context.Context, request mcp.Call
 	}
 }
 
-// RolloutRestartHandler returns a handler function for the rolloutRestart tool.
-// It calls the Client.RolloutRestart method and serializes the result to JSON.
+// Only a request omitting both fields is an unguarded legacy call. Keep
+// malformed values as empty strings so the client rejects the whole pair.
+func workloadPreconditions(args map[string]any) *k8s.WorkloadPreconditions {
+	_, hasUID := args["expectedUID"]
+	_, hasVersion := args["expectedResourceVersion"]
+	if !hasUID && !hasVersion {
+		return nil
+	}
+	return &k8s.WorkloadPreconditions{
+		UID:             getStringArg(args, "expectedUID", ""),
+		ResourceVersion: getStringArg(args, "expectedResourceVersion", ""),
+	}
+}
+
+// RolloutRestart returns a handler function for the rolloutRestart tool.
 func RolloutRestart(client *k8s.Client) func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, ok := request.Params.Arguments.(map[string]interface{})
@@ -533,7 +546,7 @@ func RolloutRestart(client *k8s.Client) func(ctx context.Context, request mcp.Ca
 			return nil, fmt.Errorf("kind, name, and namespace are required")
 		}
 
-		result, err := client.RolloutRestart(ctx, kind, name, namespace)
+		result, err := client.RolloutRestartWithPreconditions(ctx, kind, name, namespace, workloadPreconditions(args))
 		if err != nil {
 			return nil, fmt.Errorf("failed to rollout restart resource: %w", err)
 		}
@@ -1161,21 +1174,15 @@ func ScaleResource(client *k8s.Client) func(ctx context.Context, request mcp.Cal
 			return nil, err
 		}
 
-		var replicas int32
-		if val, ok := args["replicas"]; ok {
-			switch v := val.(type) {
-			case float64:
-				replicas = int32(v)
-			case int:
-				replicas = int32(v)
-			default:
-				return nil, fmt.Errorf("invalid replicas value")
-			}
-		} else {
+		if _, ok := args["replicas"]; !ok {
 			return nil, fmt.Errorf("missing required parameter: replicas")
 		}
+		replicas, err := getBoundedIntArg(args, "replicas", 0, 0, math.MaxInt32)
+		if err != nil {
+			return nil, err
+		}
 
-		result, err := client.ScaleResource(ctx, kind, name, namespace, replicas)
+		result, err := client.ScaleResourceWithPreconditions(ctx, kind, name, namespace, int32(replicas), workloadPreconditions(args))
 		if err != nil {
 			return nil, fmt.Errorf("failed to scale resource: %w", err)
 		}

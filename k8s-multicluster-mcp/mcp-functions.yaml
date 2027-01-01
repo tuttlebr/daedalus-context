@@ -219,7 +219,7 @@ functions:
 
   k8s_mcp_rollout_restart:
     _type: mcp_tool_wrapper
-    description: Performs a rolling restart on a workload (Deployment, DaemonSet, StatefulSet, ReplicaSet). WRITE OPERATION.
+    description: Performs a rolling restart on a workload (Deployment, DaemonSet, StatefulSet, ReplicaSet). Supply expectedUID and expectedResourceVersion together to require the reviewed workload revision. WRITE OPERATION.
     mcp_tool_name: rolloutRestart
     url: ${KUBERNETES_MCP_SERVER}
 
@@ -231,7 +231,7 @@ functions:
 
   k8s_mcp_scale_resource:
     _type: mcp_tool_wrapper
-    description: Scales a workload to a desired number of replicas, similar to `kubectl scale`. WRITE OPERATION.
+    description: Scales a workload to a desired number of replicas, similar to `kubectl scale`. Supply expectedUID and expectedResourceVersion together to require the reviewed workload revision. WRITE OPERATION.
     mcp_tool_name: scaleResource
     url: ${KUBERNETES_MCP_SERVER}
 

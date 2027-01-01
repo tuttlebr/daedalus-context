@@ -1053,21 +1053,49 @@ func (c *Client) GetIngresses(ctx context.Context, host string) ([]map[string]in
 	return ingressList, nil
 }
 
+// WorkloadPreconditions identifies the exact object reviewed by the caller.
+type WorkloadPreconditions struct {
+	UID             string `json:"uid"`
+	ResourceVersion string `json:"resourceVersion"`
+}
+
+// Keep the immutable UID and optimistic lock in the same patch as the change.
+// An earlier GET cannot protect against a concurrent update or replacement.
+func workloadPatch(spec map[string]any, expected *WorkloadPreconditions) ([]byte, error) {
+	body := map[string]any{"spec": spec}
+	if expected != nil {
+		// A zero resource version can permit an unconditional API update.
+		if strings.TrimSpace(expected.UID) == "" || strings.Trim(strings.TrimSpace(expected.ResourceVersion), "0") == "" {
+			return nil, fmt.Errorf("expectedUID and expectedResourceVersion must be supplied together as nonempty strings with a nonzero resource version")
+		}
+		body["metadata"] = expected
+	}
+	return json.Marshal(body)
+}
+
 // RolloutRestart restarts any Kubernetes workload with a pod template (Deployment, DaemonSet, StatefulSet, etc.).
 // It patches the spec.template.metadata.annotations with the current timestamp.
 // Returns the patched resource content or an error if the resource doesn't support rollout restart.
 func (c *Client) RolloutRestart(ctx context.Context, kind, name, namespace string) (map[string]interface{}, error) {
+	return c.RolloutRestartWithPreconditions(ctx, kind, name, namespace, nil)
+}
+
+// RolloutRestartWithPreconditions guards the restart when expected is present.
+func (c *Client) RolloutRestartWithPreconditions(ctx context.Context, kind, name, namespace string, expected *WorkloadPreconditions) (map[string]interface{}, error) {
+	patch, err := workloadPatch(map[string]any{
+		"template": map[string]any{"metadata": map[string]any{"annotations": map[string]string{
+			"kubectl.kubernetes.io/restartedAt": time.Now().Format(time.RFC3339),
+		}}},
+	}, expected)
+	if err != nil {
+		return nil, err
+	}
 	gvr, err := c.getCachedGVR(kind)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get GVR for kind %s: %w", kind, err)
 	}
 
 	resource := c.dynamicClient.Resource(*gvr).Namespace(namespace)
-
-	patch := []byte(fmt.Sprintf(
-		`{"spec":{"template":{"metadata":{"annotations":{"kubectl.kubernetes.io/restartedAt":%q}}}}}`,
-		time.Now().Format(time.RFC3339),
-	))
 
 	result, err := resource.Patch(ctx, name, types.StrategicMergePatchType, patch, metav1.PatchOptions{})
 	if err != nil {
@@ -2830,12 +2858,20 @@ func (c *Client) GetRolloutStatus(ctx context.Context, kind, name, namespace str
 
 // ScaleResource scales a Deployment, StatefulSet, or ReplicaSet.
 func (c *Client) ScaleResource(ctx context.Context, kind, name, namespace string, replicas int32) (map[string]interface{}, error) {
+	return c.ScaleResourceWithPreconditions(ctx, kind, name, namespace, replicas, nil)
+}
+
+// ScaleResourceWithPreconditions guards the replica change when expected is present.
+func (c *Client) ScaleResourceWithPreconditions(ctx context.Context, kind, name, namespace string, replicas int32, expected *WorkloadPreconditions) (map[string]interface{}, error) {
+	patch, err := workloadPatch(map[string]any{"replicas": replicas}, expected)
+	if err != nil {
+		return nil, err
+	}
 	gvr, err := c.getCachedGVR(kind)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get GVR for kind %s: %w", kind, err)
 	}
 
-	patch := []byte(fmt.Sprintf(`{"spec":{"replicas":%d}}`, replicas))
 	patchResult, err := c.dynamicClient.Resource(*gvr).Namespace(namespace).Patch(
 		ctx, name, types.MergePatchType, patch, metav1.PatchOptions{},
 	)

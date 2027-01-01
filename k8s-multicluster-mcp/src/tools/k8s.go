@@ -2,6 +2,8 @@
 package tools
 
 import (
+	"math"
+
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/tuttlebr/kubernetes-mcp-server/pkg/k8s"
 )
@@ -267,10 +269,18 @@ func GetIngressesTool() mcp.Tool {
 	)
 }
 
+func withWorkloadPreconditions(tool *mcp.Tool) {
+	mcp.WithString("expectedUID", mcp.MinLength(1),
+		mcp.Description("Reviewed metadata.uid. Supply with expectedResourceVersion to guard against replacement."))(tool)
+	mcp.WithString("expectedResourceVersion", mcp.MinLength(1),
+		mcp.Description("Reviewed metadata.resourceVersion as a nonzero string. Supply with expectedUID to guard against concurrent changes."))(tool)
+}
+
 // RolloutRestartTool creates a tool for restarting workloads.
 func RolloutRestartTool() mcp.Tool {
 	return mcp.NewTool(
 		"rolloutRestart",
+		withWorkloadPreconditions,
 		mcp.WithDescription("Perform a rolling restart on a workload, equivalent to 'kubectl rollout restart'. "+
 			"Triggers a new rollout by updating the pod template annotation, causing pods to be recreated gradually. "+
 			"WRITE OPERATION: only available when server is not in read-only mode."),
@@ -621,6 +631,7 @@ func GetRolloutStatusTool() mcp.Tool {
 func ScaleResourceTool() mcp.Tool {
 	return mcp.NewTool(
 		"scaleResource",
+		withWorkloadPreconditions,
 		mcp.WithDescription("Scale a workload to a desired number of replicas, similar to 'kubectl scale'. "+
 			"Set replicas to 0 to scale down completely. Use getRolloutStatus to monitor the scaling progress afterward. "+
 			"WRITE OPERATION: only available when server is not in read-only mode."),
@@ -633,7 +644,7 @@ func ScaleResourceTool() mcp.Tool {
 			mcp.Description("Namespace where the workload is running.")),
 		mcp.WithNumber("replicas", mcp.Required(),
 			mcp.Description("Desired number of replicas. Must be a non-negative integer (0 or greater)."),
-			mcp.Min(0)),
+			mcp.Min(0), mcp.Max(math.MaxInt32), mcp.MultipleOf(1)),
 	)
 }
 

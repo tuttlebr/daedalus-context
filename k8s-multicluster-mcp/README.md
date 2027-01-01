@@ -236,11 +236,27 @@ Disabled when `--read-only` is set. `execInPod` and `runKubectlCommand` also req
 | `createResource`     | Create/update resource from JSON manifest | `kind`\*, `manifest`\*, `namespace`               |
 | `createResourceYAML` | Create/update resource from YAML manifest | `yamlManifest`\*, `kind`, `namespace`             |
 | `deleteResource`     | Delete a resource by kind and name        | `kind`\*, `name`\*, `namespace`                   |
-| `rolloutRestart`     | Rolling restart of a workload             | `kind`\*, `name`\*, `namespace`\*                 |
-| `scaleResource`      | Scale a workload's replica count          | `kind`\*, `name`\*, `namespace`\*, `replicas`\*   |
+| `rolloutRestart`     | Rolling restart of a workload             | `kind`\*, `name`\*, `namespace`\*, `expectedUID`, `expectedResourceVersion` |
+| `scaleResource`      | Scale a workload's replica count          | `kind`\*, `name`\*, `namespace`\*, `replicas`\*, `expectedUID`, `expectedResourceVersion` |
 | `remediateGPUIssue`  | Apply GPU remediation actions             | `action`\*, `nodeName`, `taintKey`                |
 | `execInPod`          | Execute a command in a pod container. Requires `MCP_ENABLE_EXEC=true`. | `name`\*, `namespace`\*, `command`\*, `container` |
 | `runKubectlCommand`  | Execute a direct kubectl command. Requires `kubectl` in PATH and `MCP_ENABLE_KUBECTL=true`. | `command`\*, `timeout` |
+
+For a restart or scale based on a reviewed workload, send its
+`metadata.uid` as `expectedUID` and `metadata.resourceVersion` as
+`expectedResourceVersion`. Copy both strings from the same `getResource`
+result. Kubernetes checks the immutable UID and resource version in the
+same patch as the change. A replacement or concurrent update requires a
+fresh read and review. Never retry a rejected patch without its conditions.
+
+Omitting both fields preserves the original name-based operation. The
+server rejects partial pairs, blank values and zero versions. Clients that
+require guarded writes must confirm support across every server replica
+before dispatch. Older servers can ignore the new arguments. These checks
+do not grant write access or replace caller authorization.
+
+`scaleResource` accepts whole replica counts from 0 through 2147483647.
+The server rejects fractional or out-of-range values before sending a patch.
 
 `switchContext` is intentionally not registered. Process-global context switching is unsafe for concurrent HTTP MCP usage; use separate server instances for different cluster identities.
 
